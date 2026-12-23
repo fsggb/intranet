@@ -5,19 +5,20 @@
   <script>if (window.top !== window.self) document.documentElement.remove();</script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Administration · ScoutHub</title>
+  <title>Administration · Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
+  <link rel="stylesheet" href="registre.css">
 </head>
 <body>
   <header class="topbar" id="bar"></header>
-  <main class="shell">
-    <p class="label">Administration · <a href="ChatGDB/laboratoire.html">Laboratoire ChatGDB</a></p>
-    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="true">Comptes</button><button type="button" role="tab" id="tb-portail" aria-selected="false">Affichage du portail</button></div>
-    <div id="tab-comptes">
+  <main class="shell rg-shell" id="main" hidden>
+    <h1>Administration</h1><p class="muted">Comptes, affichage du portail et données de la fédération</p>
+    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="false" hidden>Comptes</button><button type="button" role="tab" id="tb-acces" aria-selected="false">Accès de la fédération</button><button type="button" role="tab" id="tb-droits" aria-selected="false">Qui voit quoi</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false" hidden>Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Historique</button></div>
+    <div id="tab-comptes" hidden>
     <div class="home-head">
-      <div><h1>Comptes utilisateurs</h1></div>
+      <div><h2>Comptes utilisateurs</h2></div>
       <input id="filter" class="search" type="search" placeholder="Filtrer par adresse…" aria-label="Filtrer les comptes" autocomplete="off">
     </div>
     <div class="stats" id="stats" aria-live="polite"></div>
@@ -32,12 +33,59 @@
     </section>
     </div>
 
-    <div id="tab-portail" hidden>
-      <div class="home-head"><div><h1>Affichage du portail</h1><p class="muted">Glissez-déposez pour réordonner les sections et les applications. Les applications masquées restent visibles et utilisables par vous, signalées en pointillés ; les autres personnes ne les voient pas.</p></div>
-        <div class="pt-actions"><button class="ghost" type="button" id="pt-reset">Valeurs d’origine</button><button class="ghost" type="button" id="pt-undo">Annuler les changements</button><button class="primary fit" type="button" id="pt-save">Enregistrer</button></div></div>
-      <p id="pt-status" class="status" role="status"></p>
-      <div id="pt-secs" class="pt-secs"></div>
-      <p><button class="ghost" type="button" id="pt-add-sec">+ Ajouter une section</button> <button class="ghost" type="button" id="pt-add-app">+ Ajouter un lien d’application</button></p>
+    <div id="tab-droits" hidden>
+      <div class="home-head"><div><h2>Qui voit quoi</h2><p class="muted">Pour chaque type de personne, ce qu’elle peut ouvrir. Tout se règle dans le classeur Google (feuilles Outils, Menu, Groupes et unités) ; cette page se met à jour toute seule.</p></div></div>
+      <div class="dr-legende" aria-label="Légende"><span><i class="dr-c dr-oui">✓</i> accès</span><span><i class="dr-c dr-selon">≈</i> selon le groupe ou l’unité de la personne</span><span><i class="dr-c dr-non">–</i> pas d’accès</span></div>
+      <p id="dr-etat" class="status" role="status"></p>
+      <div class="dr-outils"><input id="dr-filtre" class="rg-recherche" type="search" placeholder="Chercher un outil ou une rubrique" aria-label="Chercher" autocomplete="off"></div>
+      <div class="dr-wrap"><table class="dr-table" id="dr-table"></table></div>
+    </div>
+    <div id="tab-acces" hidden>
+      <div class="ac-stats" id="ac-stats" aria-label="Statistiques"></div>
+      <p id="ac-etat" class="status" role="status"></p>
+      <div class="rg-corps" id="ac-corps">
+        <aside class="rg-lateral" aria-label="Filtres">
+          <div class="rg-lat-tete"><strong>Filtrer</strong><button type="button" class="rg-fx-eff" id="ac-effacer" hidden>Tout effacer</button></div>
+          <div id="ac-facettes"></div>
+          
+        </aside>
+        <div class="rg-poignee" aria-hidden="true"></div>
+        <section class="rg-liste" aria-label="Comptes">
+          <div class="rg-outils"><input id="ac-filtre" class="rg-recherche" type="search" placeholder="Chercher une adresse, un nom, un groupe…" aria-label="Chercher un compte" autocomplete="off"><span id="ac-compte" class="rg-compte" role="status"></span></div>
+          <div class="ac-zone" id="ac-body"></div>
+        </section>
+        <aside class="rg-detail" id="ac-detail" hidden aria-label="Fiche"></aside>
+      </div>
+    </div>
+    <div id="tab-donnees" hidden>
+      <div class="home-head"><div><h2>Données des inscriptions</h2><p class="muted">Copie chiffrée du classeur de la fédération. Les inscriptions se consultent dans l’onglet <a href="inscriptions.html">Inscriptions</a> (vous y voyez tout, ou ce que verrait une adresse de votre choix). Ici : l’état de la synchronisation, rien de personnel.</p></div>
+        <div class="dn-actions">
+          <button class="dn-btn" type="button" id="dn-tout"><span class="dn-i" aria-hidden="true">⟳</span><span><b>Tout synchroniser</b><small>Relit le classeur Google</small></span></button>
+          <button class="dn-btn" type="button" id="dn-xlsx"><span class="dn-i" aria-hidden="true">⬇</span><span><b>Télécharger en Excel</b><small>Classeur complet, tous les onglets</small></span></button>
+          <button class="dn-btn" type="button" id="dn-export"><span class="dn-i" aria-hidden="true">☁</span><span><b>Copier dans mon Drive</b><small>Copie exacte du classeur</small></span></button>
+        </div></div>
+      <p id="dn-etat" class="status" role="status"></p>
+      <p class="muted">La <b>feuille Google</b> reste la base de données de référence ; le serveur n’en garde qu’une copie chiffrée pour aller plus vite. « Exporter vers mon Drive » et « Télécharger en Excel » reproduisent exactement le classeur (tous les onglets, même mise en forme) : Google vous demande l’accès à votre Drive au moment du clic.</p>
+      <p id="dn-export-etat" class="status" role="status"></p>
+      <div class="table-wrap"><table class="users"><thead><tr><th>Feuille</th><th>Lignes</th><th>Dernière synchronisation</th><th>État</th><th>Lignes sans groupe connu</th><th class="right">Action</th></tr></thead><tbody id="dn-corps"></tbody></table></div>
+    </div>
+
+    <div id="tab-textes" hidden>
+      <div class="home-head"><div><h2>Historique des modifications</h2><p class="muted">Qui a changé quoi (textes, outils, disposition, partages). Les 300 dernières actions.</p></div></div>
+      <div class="table-wrap"><table class="users"><thead><tr><th>Date</th><th>Qui</th><th>Action</th><th>Détail</th></tr></thead><tbody id="jr-body"></tbody></table></div>
+      <div class="home-head"><div><h2>Textes modifiés</h2><p class="muted">Les textes que vous avez changés par double-clic (boutons de l’accueil, rubriques, documentation). Ils sont rangés dans l’onglet « Textes » du classeur.</p></div></div>
+      <p id="tx-etat" class="status" role="status"></p>
+      <div class="table-wrap"><table class="users"><thead><tr><th>Texte d’origine</th><th>Texte affiché</th><th class="right">Action</th></tr></thead><tbody id="tx-body"></tbody></table></div>
+    </div>
+    <div id="tab-simulation" hidden>
+      <div class="home-head"><div><h2>Voir le site comme une autre personne</h2><p class="muted">Tapez son adresse e-mail : le site retrouve qui elle est, puis s’affiche exactement comme pour elle (menus, outils, documentation, inscriptions), en lecture seule. Un bandeau rappelle la simulation et permet d’en sortir. Chaque ouverture est journalisée.</p></div></div>
+      <section class="panel stack">
+        <label for="sim-adresse">Adresse e-mail</label>
+        <input id="sim-adresse" type="email" placeholder="prenom.nom@fsggb.fr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="sim-resultat">
+        <div id="sim-resultat" class="sim-carte" role="status" aria-live="polite" hidden></div>
+        <p><button class="primary" type="button" id="sim-go" disabled>Voir le site comme cette personne</button></p>
+        <p id="sim-etat" class="status" role="status"></p>
+      </section>
     </div>
 
     <dialog id="dlg-app">
@@ -53,6 +101,8 @@
         <label class="chk"><input id="ap-feat" type="checkbox"> Mettre en avant (contour doré)</label>
         <label class="chk"><input id="ap-new" type="checkbox"> Ouvrir dans un nouvel onglet</label>
         <label class="chk"><input id="ap-prot" type="checkbox"> Protégée : visible seulement des comptes connectés @fsggb.fr (les autres ne savent pas qu’elle existe)</label>
+        <label for="ap-role">Réservée à partir du rôle</label><select id="ap-role"></select>
+        <p class="hint left">En plus de « Protégée » : seules les personnes ayant au moins ce rôle (ou davantage) la voient. Laissez « Personne en particulier » pour ne pas limiter par rôle.</p>
         <label class="chk"><input id="ap-mask" type="checkbox"> Masquer à tout le monde sauf à moi</label>
         <p id="ap-status" class="status" role="status"></p>
         <div class="dlg-actions"><button class="text-danger" type="button" id="ap-del" hidden>Supprimer ce lien</button><button class="ghost" type="button" data-close>Annuler</button><button class="primary" type="submit">Valider</button></div>
@@ -60,12 +110,13 @@
     </dialog>
 
   </main>
-  <footer>ScoutHub · FSGGB · <a href="https://github.com/fsggb/ScoutHub">Code source</a></footer>
   <script src="config.js"></script>
   <script src="common.js"></script>
   <script src="portail.js"></script>
   <script src="admin.js"></script>
   <script src="admin-portail.js"></script>
-  <script src="ChatGDB/panneau.js" data-contexte="administration"></script>
+  <script src="admin-donnees.js"></script>
+  <!-- ChatGDB se publie seul depuis le changement « liens directs » (#17) : adresse absolue, sinon 404 ici. -->
+  <script src="/ChatGDB/panneau.js" data-contexte="administration"></script>
 </body>
 </html>

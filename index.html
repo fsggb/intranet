@@ -5,13 +5,13 @@
   <script>if (window.top !== window.self) document.documentElement.remove();</script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ScoutHub : les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon, réunis au même endroit.">
+  <meta name="description" content="Intranet : les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon, réunis au même endroit.">
   <meta name="theme-color" content="#000761">
-  <meta property="og:title" content="ScoutHub">
+  <meta property="og:title" content="Intranet de la fédération">
   <meta property="og:description" content="Les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://fsggb.github.io/ScoutHub/assets/fsggb.png">
-  <title>ScoutHub</title>
+  <title>Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
@@ -23,7 +23,7 @@
     <section id="auth" class="auth-split" aria-labelledby="auth-title" hidden>
       <aside class="auth-aside">
         <img src="assets/fsggb.png" alt="" width="72" height="72">
-        <h2>ScoutHub</h2>
+        <h2>Intranet</h2>
         <p>Les outils numériques de la fédération, réunis au même endroit.</p>
         <ul>
           <li><span><b>ChatGDB</b>, l’assistant de la fédération : questions, documents, aide à la rédaction.</span></li>
@@ -36,17 +36,16 @@
         <a class="auth-back" id="auth-back" href="index.html">← Retour aux applications</a>
         <p class="label">Espace de travail FSGGB</p>
         <h1 id="auth-title">Connexion</h1>
-        <p class="auth-why">Réservée aux adresses <b>@fsggb.fr</b> : elle donne accès aux applications réservées (ChatGDB, bibliothèque…). Sans compte, les applications publiques restent accessibles.</p>
+        <p class="auth-why">Toutes les adresses <b>@fsggb.fr</b> sont des comptes Google : connectez-vous avec Google.</p>
         <div id="g-block" class="g-block" hidden>
           <div id="g-btn" class="g-btn"></div>
-          <p class="g-or"><span>ou avec une adresse e-mail</span></p>
         </div>
         <p id="g-diag" class="hint g-diag" hidden></p>
-        <a id="bq-login" class="btn bq-login" href="https://boutique.fsggb.fr/?sso=scouthub">Avec mon compte Boutique GDB</a>
+        <details id="auth-autre" class="auth-autre"><summary>Pas de compte Google ? Recevoir un code par e-mail (toute adresse)</summary>
         <form id="auth-form" novalidate>
           <div id="step-mail">
-            <label for="email">Adresse e-mail @fsggb.fr</label>
-            <input id="email" type="email" autocomplete="username" required maxlength="120" placeholder="prenom.nom@fsggb.fr" autocapitalize="none" spellcheck="false">
+            <label for="email">Votre adresse e-mail</label>
+            <input id="email" type="email" autocomplete="username" required maxlength="120" placeholder="prenom.nom@exemple.fr" autocapitalize="none" spellcheck="false">
             <button id="auth-submit" class="primary" type="submit">Recevoir un code par e-mail</button>
           </div>
           <div id="step-code" hidden>
@@ -59,23 +58,25 @@
           <p id="auth-status" class="status" role="status" aria-live="polite"></p>
           <p class="auth-trust">Pas d’inscription ni de mot de passe : un code à usage unique prouve votre adresse (5 essais par code).</p>
         </form>
+        </details>
+        <p class="auth-invite"><a id="invite-lien" class="auth-invite-btn" href="outils.html">Continuer en tant qu’invité</a><small class="muted">Outils publics seulement, aucune donnée de la fédération.</small></p>
       </div>
     </section>
 
     <section id="home" hidden>
-      <div class="home-head">
-        <div><p class="label">Bienvenue</p><h1 id="hello">Vos applications</h1></div>
-        <input id="search" class="search" type="search" placeholder="Rechercher une application…" aria-label="Rechercher une application" autocomplete="off">
+      <h1 id="hello">Accueil</h1>
+      <p class="muted">Bienvenue sur l’intranet de la fédération.</p>
+      <div class="dash-cards">
+        <a class="dash-card" href="documentation.html"><span class="tile-label"><strong>Documentation</strong><span class="desc">Bibliographie, textes administratifs, revues</span></span></a>
+        <a class="dash-card" href="inscriptions.html"><span class="tile-label"><strong>Inscriptions</strong><span class="desc">Mineurs, majeurs, camps</span></span></a>
+        <a class="dash-card" href="partage.html"><span class="tile-label"><strong>Partage aux assistants</strong><span class="desc">Donner son accès à une personne de confiance</span></span></a>
       </div>
-      <p id="guest-note" class="guest-note" hidden>Les applications publiques sont utilisables sans compte. <a href="index.html?connexion=1" id="guest-login">Connectez-vous</a> avec votre adresse @fsggb.fr pour les applications réservées.</p>
-      <div id="apps" aria-label="Applications"></div>
-      <p id="none" class="muted" hidden>Aucune application ne correspond à votre recherche.</p>
     </section>
   </main>
-  <footer>ScoutHub · FSGGB · <a href="https://github.com/fsggb/ScoutHub">Code source</a></footer>
   <script src="config.js"></script>
+  <script>(() => { const d = document.getElementById("auth-autre"); if (d && !window.SCOUTHUB_GOOGLE_CLIENT_ID) d.open = true; })();</script>
   <script src="common.js"></script>
-  <script src="portail.js"></script>
+  <script src="/ChatGDB/panneau.js" data-contexte="accueil"></script>
   <script src="app.js"></script>
   <script src="scouthub-client.js" data-app="ScoutHub"></script>
   <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>

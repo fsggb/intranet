@@ -11,6 +11,7 @@
     const touch = () => { last = Date.now(); };
     ["pointerdown", "keydown", "scroll", "touchstart"].forEach(e => addEventListener(e, touch, { passive: true, capture: true }));
     const ping = async () => {
+      if (window.SCOUTHUB_CHAT_API) return;   // intranet : plus de serveur Apps Script (crédits gérés par Cloudflare)
       try {
         if (!apiUrl) { await new Promise(r => { const s = document.createElement("script"); s.src = BASE + "config.js"; s.onload = r; s.onerror = r; document.head.append(s); }); apiUrl = window.SCOUTHUB_API || ""; }
         if (apiUrl) await fetch(apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "ping", token: lsGet("scouthub.token"), app: APP }) });

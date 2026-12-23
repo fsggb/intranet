@@ -6,6 +6,7 @@
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
   // Déclencheur régulier : relance la synchronisation des applications (workflow GitHub « Synchroniser ») toutes les 15 minutes
+  "services": [{ "binding": "CHATGDB", "service": "chatgdb" }],   // base de connaissances de ChatGDB (Worker de l'outil)
   "triggers": { "crons": ["*/15 * * * *"] },
   // Workers AI (modèles gratuits : 10 000 Neurons par jour pour le compte) : laboratoire de l'administrateur
   "ai": { "binding": "AI" },
@@ -19,18 +20,40 @@
   "secrets_store_secrets": [
     { "binding": "ANTHROPIC_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "ANTHROPIC_KEY" },
     { "binding": "IGN_SCAN25_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "IGN_SCAN25_KEY" },
-    { "binding": "GITHUB_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "GITHUB_KEY" }
+    { "binding": "GITHUB_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "GITHUB_KEY" },
+    // Compte de service Google « Intranet general » (intranet-general-serveur@intranet-general.iam.gserviceaccount.com,
+    // délégation à l'échelle du domaine autorisée le 26/11/2026, portées gmail.send et drive) : code et lien magique par e-mail.
+    { "binding": "GMAIL_SA_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "GMAIL_SA_KEY" }
   ],
   "vars": {
-    "ORIGINES": "https://fsggb.github.io",
+    // intranet.fsggb.workers.dev : site de test (nom choisi par l'administrateur, remplace scouthub-vrai-test) —
+    // à retirer une fois la migration validée et le vrai portail basculé dessus.
+    "ORIGINES": "https://fsggb.github.io,https://intranet.fsggb.workers.dev,https://scoutmaps.pages.dev,https://soleadworks.pages.dev",
     "ANTHROPIC_WORKSPACE_ID": "wrkspc_0119AE1DuVBLZoxQXQhqT3rB",
     "IGN_COUCHE": "GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR",
-    "CREDITS_FENETRE": "30",
+    "CREDITS_FENETRE": "60",
     "FENETRE_HEURES": "5",
-    "CREDITS_SEMAINE": "60",
+    "CREDITS_SEMAINE": "120",
     "BONUS_MAX": "40",
     "NEURONS_JOUR": "10000",
-    "TURN_KEY_ID": "29924b06b96b9c981e6d91e7eaf53265"
+    "TURN_KEY_ID": "29924b06b96b9c981e6d91e7eaf53265",
+    // ---- Identité et sessions (rupture avec Apps Script, voir cloudflare/MIGRATION.md) ----
+    // Nouveau client OAuth « Intranet general - Web » (projet intranet-general), remplace l'ancien client
+    // « Contacts des groupes » (599247454430-…, resté dans le projet Apps Script Connexion Outils FSGGB,
+    // inchangé, toujours utilisé par les Apps Script). Identifiant public (pas un secret).
+    "GOOGLE_CLIENT_ID": "746804418411-qp582kgsv182ljo33vs0hh3dbcu75kie.apps.googleusercontent.com",
+    "GOOGLE_DOMAINE": "fsggb.fr",
+    // Provisoire : no-reply@fsggb.fr n'existe pas encore comme boîte/alias du domaine (Google a refusé
+    // l'envoi, « Invalid email or User ID »). À remettre sur no-reply@fsggb.fr une fois l'alias créé.
+    "GMAIL_SENDER": "service-informatique@fsggb.fr",
+    "ADMIN_EMAIL": "jb.combet@fsggb.fr",
+    "ADMIN_GOOGLE": "service-informatique@fsggb.fr,president@fsggb.fr",
+    "CLASSEUR_ID": "1a5kRDIxKSzTQe41KtVgSlgzVB6oj9aPEYYxvy7Z7Qxs",   // classeur « intranet » : feuilles Outils (lues par le compte de service)
+    // Seule adresse autorisée à ouvrir les données sensibles (ré-authentification Google récente requise)
+    "DONNEES_ADMINS": "jb.combet@fsggb.fr,president@fsggb.fr,service-informatique@fsggb.fr",
+    "SESSION_JOURS": "14",
+    "CODE_QUOTA_JOUR": "90",
+    "SITE_RETOUR": "https://intranet.fsggb.workers.dev/"
   }
   // Appels vocaux de ScoutMap : TURN_KEY_ID (identifiant de la clé Cloudflare Realtime TURN) et, en secret du Worker, TURN_KEY_TOKEN
   // (npx wrangler secret put TURN_KEY_TOKEN). Secret propre au Worker (npx wrangler secret put RELAIS_SECRET) : le même que la propriété RELAIS_CLOUDFLARE_SECRET

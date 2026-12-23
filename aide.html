@@ -5,40 +5,36 @@
   <script>if (window.top !== window.self) document.documentElement.remove();</script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aide · ScoutHub</title>
+  <title>Aide · Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
 </head>
 <body>
   <header class="topbar" id="bar"></header>
-  <main class="shell narrow">
-    <p class="label">ScoutHub</p>
-    <h1>Aide</h1>
-    <p class="lead">Une application ne fait pas ce que vous attendez ? Le service informatique de la fédération peut vous aider.</p>
+  <main class="shell aide-pleine" id="main" hidden>
 
-    <section class="panel stack" aria-labelledby="a1">
-      <h2 id="a1">Écrire au service informatique avec ChatGDB</h2>
-      <p>ChatGDB vous pose quelques questions simples (quelle application, que s’est-il passé, depuis quand), peut vous demander une capture d’écran, puis rédige le message. <strong>Vous le relisez et vous le validez avant l’envoi</strong> : rien ne part sans votre accord.</p>
-      <p><a class="primary fit" id="go" href="ChatGDB/?aide=1">Demander de l’aide à ChatGDB</a></p>
+    <section class="gc" id="gc" aria-label="Messagerie du service informatique">
+      <aside class="gc-side">
+        <div class="gc-side-tete">Discussions</div>
+        <div class="gc-admin" id="aide-admin" hidden></div>
+        <div class="gc-equipe" id="gc-equipe"></div>
+      </aside>
+      <div class="gc-main">
+        <header class="gc-tete"><button type="button" class="gc-retour" id="gc-retour" aria-label="Retour aux discussions" title="Retour"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg></button><span class="gc-av" id="gc-av">C</span><div class="gc-ident"><strong id="gc-nom">Claude G.</strong><small id="gc-role">Service informatique</small></div></header>
+        <div class="gc-fil" id="aide-fil" role="log" aria-live="polite"></div>
+        <div class="gc-pj" id="gc-pj" hidden></div>
+        <form class="gc-form" id="aide-form">
+          <input type="file" id="gc-fichier" accept="image/*" hidden>
+          <button type="button" class="gc-ico" id="gc-joindre" title="Joindre une image ou une capture d’écran" aria-label="Joindre une image"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg></button>
+          <textarea id="aide-texte" rows="1" maxlength="4000" placeholder="Écrire un message…" aria-label="Votre message"></textarea>
+          <button class="gc-envoi" type="submit" id="aide-envoi" title="Envoyer" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+        </form>
+        <p class="gc-info">Vos messages ne sont lus que par vous et le service informatique · <a href="mailto:service-informatique@fsggb.fr?subject=Aide%20ScoutHub">service-informatique@fsggb.fr</a></p>
+      </div>
     </section>
 
-    <section class="panel stack" aria-labelledby="a2">
-      <h2 id="a2">Pour être aidé plus vite</h2>
-      <ul>
-        <li>Indiquez l’application et ce que vous essayiez de faire.</li>
-        <li>Décrivez ce qui s’est passé, et le message affiché s’il y en a un.</li>
-        <li>Joignez une capture d’écran de la page : elle vaut mille mots.</li>
-        <li>Précisez votre appareil et votre navigateur (ordinateur, téléphone, Brave, Chrome…).</li>
-      </ul>
-    </section>
-
-    <section class="panel stack" aria-labelledby="a3">
-      <h2 id="a3">Autre moyen</h2>
-      <p>Vous pouvez aussi écrire à la fédération : <a href="mailto:fsggb@fsggb.fr?subject=Aide%20ScoutHub">fsggb@fsggb.fr</a>.</p>
-    </section>
   </main>
-  <footer>ScoutHub · FSGGB · <a href="https://github.com/fsggb/ScoutHub">Code source</a></footer>
   <script src="config.js"></script>
   <script src="common.js"></script>
   <script src="aide.js"></script>

@@ -1,0 +1,139 @@
+/* Registre des inscriptions : palette claire explicite (le site n'a pas de thème sombre : jamais de prefers-color-scheme ici). */
+.rg-shell{max-width:1500px}
+.rg-refus{background:#fff;border:1px solid #e0dccd;border-radius:12px;padding:16px;color:#3a3d4a;margin:16px 0}
+.rg-titre{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:8px}.rg-titre .muted{margin:0!important}
+.rg-corps{--lateral:340px;display:grid;grid-template-columns:var(--lateral) 10px minmax(0,1fr);gap:0;margin-top:4px;align-items:stretch;grid-template-rows:minmax(0,1fr);height:calc(100vh - 176px);min-height:360px}
+.rg-lateral{background:#fff;border:1px solid #e0dccd;border-radius:12px;padding:10px;overflow:auto;min-width:0;height:100%}
+.rg-poignee{align-self:stretch;cursor:col-resize;position:relative;touch-action:none}
+.rg-poignee::after{content:"";position:absolute;left:4px;top:12px;bottom:12px;width:2px;border-radius:2px;background:#cfcabb}
+.rg-poignee:hover::after,.rg-poignee:focus-visible::after,.rg-poignee.actif::after{background:#000761;width:3px;left:3.5px}
+.rg-poignee:focus-visible{outline:2px solid #000761;outline-offset:-2px;border-radius:4px}
+.rg-modes{display:flex;gap:4px;background:#efece4;border-radius:8px;padding:3px;margin-bottom:10px}
+.rg-modes button{flex:1;font:inherit;font-size:14px;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:#3a3d4a;cursor:pointer}
+.rg-modes button[aria-selected=true]{background:#fff;color:#000761;font-weight:600;box-shadow:0 1px 3px #0002}
+.rg-an-filtre{display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:14px;color:#3a3d4a}.rg-an-filtre select{flex:1;font:inherit;color:#1f2430;background:#fff;border:1px solid #c9c5b6;border-radius:8px;padding:6px 8px}
+.rg-arbre{font-size:15px;color:#1f2430}
+.rg-n{display:flex;align-items:center;gap:2px;border-radius:6px;padding:0 6px 0 2px;margin:1px 0}
+.rg-n:hover{background:#f3f1ea}.rg-n.sel{background:#dcdcf0;color:#000761;font-weight:600}
+.rg-n.actuelle{background:#fbf1cf}.rg-n.actuelle.sel{background:#e9d98f}
+.rg-chev{flex:none;width:26px;height:26px;border:0;background:transparent;color:#5a5d6a;cursor:pointer;border-radius:50%;font-size:11px;line-height:1}.rg-chev:hover{background:#0001}
+.rg-chev.vide{visibility:hidden}
+.rg-lib{flex:1;min-width:0;text-align:left;font:inherit;color:inherit;background:transparent;border:0;padding:6px 4px;cursor:pointer;overflow-wrap:anywhere}
+.rg-lib:focus-visible,.rg-chev:focus-visible{outline:2px solid #000761;outline-offset:1px;border-radius:6px}
+.rg-n[data-niv="1"]{margin-left:14px}.rg-n[data-niv="2"]{margin-left:28px}.rg-n[data-niv="2"] .rg-lib{font-size:14px}
+.rg-cnt{flex:none;font-size:12px;background:#e7e5dc;color:#3a3d4a;border-radius:4px;padding:1px 7px;font-weight:400}.rg-n.sel .rg-cnt{background:#fff}
+.rg-tag{flex:none;font-size:11px;background:#c9a227;color:#2b2200;border-radius:6px;padding:1px 6px;margin-right:4px;font-weight:600}
+.rg-liste{min-width:0;display:flex;flex-direction:column;height:100%}
+.rg-outils{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px}
+.rg-recherche{flex:1;min-width:220px;max-width:460px;font:inherit;color:#1f2430;background:#fff;border:1px solid #c9c5b6;border-radius:6px;padding:9px 12px}
+.rg-compte{color:#5a5d6a;font-size:14px}.rg-note{background:#fff6d6;border:1px solid #e3c458;color:#3b2f00;border-radius:10px;padding:8px 12px;font-size:14px}
+.rg-table-wrap{overflow:auto;background:#fff;border:1px solid #e0dccd;border-radius:12px;flex:1;min-height:0}
+.rg-table{width:100%;border-collapse:collapse;font-size:14px;color:#1f2430}
+.rg-table th{position:sticky;top:0;background:#efece4;color:#3a3d4a;text-align:left;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:10px 12px;white-space:nowrap;border-bottom:2px solid #d8d3c3}
+.rg-table td{padding:10px 12px;border-top:1px solid #efece4;vertical-align:top;min-width:150px;max-width:320px;overflow-wrap:break-word}
+.rg-table tbody tr:nth-child(even){background:#faf9f5}.rg-table tbody tr{cursor:pointer}.rg-table tbody tr:hover{background:#eeeef8}
+.rg-table tbody tr:focus-visible{outline:2px solid #000761;outline-offset:-2px}.rg-vide{color:#9a9c9b}
+.rg-pager{display:flex;gap:14px;align-items:center;justify-content:center;margin:8px 0 0;color:#3a3d4a;flex:none}
+.rg-fiche{border:0;border-radius:16px;padding:22px 24px;max-width:min(640px,94vw);width:100%;background:#fff;color:#1f2430;box-shadow:0 20px 60px #0006}.rg-fiche::backdrop{background:#0008}
+.rg-fiche h2{margin:0 0 12px;font-size:20px}.rg-fiche dl{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:6px 14px;margin:0;max-height:62vh;overflow:auto}
+.rg-fiche dt{color:#5a5d6a;font-size:13px}.rg-fiche dd{margin:0;overflow-wrap:anywhere}.rg-fiche a{color:#000761}.rg-fiche-actions{text-align:right;margin:16px 0 0}
+@media screen and (max-width:820px){.rg-corps{grid-template-columns:1fr;grid-template-rows:none;height:auto}.rg-poignee{display:none}.rg-lateral{max-height:42vh;height:auto;margin-bottom:12px}.rg-liste{height:auto}.rg-table-wrap{max-height:70vh;flex:none}}
+
+.rg-recherche-arbre{display:flex;gap:6px;margin:0 0 8px}.rg-recherche-arbre input{flex:1;min-width:0;font:inherit;font-size:14px;color:#1f2430;background:#fff;border:1px solid #c9c5b6;border-radius:6px;padding:7px 10px}
+.rg-replier{flex:none;width:34px;border:1px solid #c9c5b6;border-radius:6px;background:#fff;color:#3a3d4a;cursor:pointer;font-size:16px}.rg-replier:hover{background:#eeeef8}
+.rg-n{min-height:36px}.rg-lib{padding:8px 4px}
+
+.rg-retour-niv{display:block;width:100%;text-align:left;font:inherit;font-size:14px;font-weight:600;color:#000761;background:#f3f1ea;border:1px solid #e0dccd;border-radius:6px;padding:8px 10px;margin:0 0 6px;cursor:pointer}.rg-retour-niv:hover{background:#e7e5f3}
+.rg-retour-niv:focus-visible{outline:2px solid #000761;outline-offset:1px}
+/* Liste minimale : nom en évidence, le reste en discret */
+.rg-table td{padding:8px 12px;font-size:14px}.rg-table td.rg-nom{font-weight:700;color:#000761}
+.rg-table tbody tr.sel{background:#dcdcf0}.rg-table tbody tr.sel td.rg-nom{color:#000761}
+/* Marges : le registre prend toute la largeur disponible */
+.shell.rg-shell{width:100%;max-width:none;margin:0;padding:10px 16px 14px}
+@media (min-width:880px){body:has(.rail) main.rg-shell{padding-left:78px}body:has(.rail.etendu) main.rg-shell{padding-left:248px}}
+.rg-corps.sans-panneau{grid-template-columns:minmax(0,1fr)}
+/* Fiche : elle remplace la liste et le panneau (retour par « ← Liste ») ; élégante, prête à imprimer */
+.rg-corps.avec-detail{grid-template-columns:minmax(0,1fr)}
+.rg-corps.avec-detail .rg-lateral,.rg-corps.avec-detail .rg-poignee,.rg-corps.avec-detail .rg-liste{display:none}
+.rg-detail{background:#f6f4ee;border:1px solid #e0dccd;border-radius:12px;overflow:auto;height:100%;min-width:0}
+.rg-detail-tete{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid #e0dccd}
+.rg-d-espace{flex:1}
+.rg-d-btn{display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:1px solid #d9d4c7;border-radius:6px;background:#fff;color:#000761;font:inherit;font-size:18px;line-height:1;cursor:pointer}.rg-d-btn:hover:not(:disabled){background:#eeeef8}.rg-d-btn:disabled{opacity:.35;cursor:default}.rg-d-btn.texte{font-size:14px;font-weight:600;padding:0 12px}
+.rg-d-btn svg{width:18px;height:18px}
+.rg-carte{max-width:900px;margin:18px auto 28px;background:#fff;border:1px solid #e0dccd;border-radius:14px;padding:22px 26px;box-shadow:0 2px 10px #0000000d}
+.rg-id{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:2px solid #c9a227}
+.rg-rond{display:grid;place-items:center;flex:none;width:60px;height:60px;border-radius:50%;background:#000761;color:#e4c04a;font-weight:700;font-size:22px;letter-spacing:.03em}
+.rg-id h2{margin:0;font-size:24px;color:#000761;line-height:1.2}.rg-id p{margin:2px 0 0;color:#5a5d6a}
+.rg-badges{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.rg-badge{font-size:13px;background:#efece4;color:#3a3d4a;border-radius:4px;padding:3px 10px}.rg-badge.ok{background:#e1f3e6;color:#12331c}
+.rg-docs{display:flex;flex-wrap:wrap;gap:10px 18px;padding:18px 0 4px}
+.rg-doc{display:flex;flex-direction:column;align-items:center;gap:7px;width:104px;text-align:center;font-size:13px;color:#000761;text-decoration:none;line-height:1.25}
+.rg-doc-rond{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#000761;color:#fff;transition:transform .12s}.rg-doc:hover .rg-doc-rond{background:#1e2472;transform:translateY(-2px)}
+.rg-doc:focus-visible{outline:2px solid #000761;outline-offset:3px;border-radius:8px}
+.rg-bloc{margin-top:20px}.rg-bloc h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:#8a6d00;border-bottom:1px solid #ece7d6;padding-bottom:4px}
+.rg-champs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px 24px;margin:0;padding:6px 0 0}.rg-champs>*{min-width:0}
+.rg-champs dt{font-size:12px;color:#6a6c79}.rg-champs dd{margin:1px 0 0;font-size:16px;color:#1f2430;overflow-wrap:anywhere}
+.rg-champs dt,.rg-champs dd{grid-column:auto}
+.rg-champs{display:block;columns:2 240px;column-gap:28px}.rg-champs dt{break-after:avoid}.rg-champs dd{break-inside:avoid;margin-bottom:8px}
+.rg-pied-impr{display:none;margin-top:24px;color:#6a6c79;font-size:12px;text-align:center}
+@media screen and (max-width:880px){.rg-carte{margin:10px 0;padding:16px}.rg-detail:not([hidden]){position:fixed;inset:56px 0 0 0;z-index:40;border-radius:0;height:auto}}
+@media print{
+  .topbar,.fil,.rail,.bottom-tabs,#sim-bandeau,.rg-titre,.rg-lateral,.rg-poignee,.rg-liste,.rg-detail-tete,.rg-docs{display:none!important}
+  body,main,.rg-shell{padding:0!important;margin:0!important;background:#fff!important}.rg-corps{display:block!important;height:auto!important}
+  .rg-detail{display:block!important;position:static!important;border:0;background:#fff;overflow:visible;height:auto}.rg-carte{border:0;box-shadow:none;margin:0;max-width:none;padding:0}
+  .rg-pied-impr{display:block}.rg-rond{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* Filtres à plat (Année / Groupe / Unité) */
+.rg-lat-tete{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;padding:0 4px;color:#1f2430}.rg-lat-tete strong{font-size:16px}
+.rg-fx{margin:0 0 14px}.rg-fx-tete{display:flex;align-items:center;justify-content:space-between;padding:0 4px;margin-bottom:4px}
+.rg-fx-tete h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:#8a6d00}
+.rg-fx-eff{font:inherit;font-size:13px;color:#000761;background:none;border:0;cursor:pointer;text-decoration:underline;padding:2px 4px}.rg-fx-eff:hover{color:#1e2472}
+.rg-fx-rech{width:100%;font:inherit;font-size:14px;color:#1f2430;background:#fff;border:1px solid #c9c5b6;border-radius:6px;padding:6px 10px;margin:2px 0 6px}
+.rg-fx-liste{display:flex;flex-direction:column;gap:1px}
+.rg-fx-ligne{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;font-size:15px;color:#1f2430;background:transparent;border:0;border-left:3px solid transparent;border-radius:4px;padding:7px 8px;cursor:pointer}
+.rg-fx-ligne:hover{background:#f3f1ea}.rg-fx-ligne.choisi{background:#e6e6f6;border-left-color:#000761;font-weight:600;color:#000761}
+.rg-fx-ligne:focus-visible{outline:2px solid #000761;outline-offset:-2px}
+.rg-fx-coche{flex:none;width:16px;color:#000761;font-weight:700}.rg-fx-lib{flex:1;min-width:0;overflow-wrap:anywhere}
+.rg-fx-n{flex:none;color:#6a6c79;font-size:13px;font-variant-numeric:tabular-nums}.rg-fx-ligne.choisi .rg-fx-n{color:#000761}
+.rg-fx-aide{margin:0;padding:8px;color:#6a6c79;font-size:14px;background:#f6f4ee;border-radius:6px}
+.rg-actifs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.rg-chip{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:#000761;background:#e6e6f6;border:1px solid #c8c8e6;border-radius:4px;padding:4px 8px;cursor:pointer}.rg-chip:hover{background:#d9d9f0}.rg-chip-x{font-size:11px}
+.rg-chip.tout{background:transparent;border-color:transparent;text-decoration:underline}
+
+.rg-fx-titre{all:unset;cursor:pointer;font:inherit;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:12px;color:#8a6d00;display:block;width:100%;padding:2px 0}.rg-fx-titre:hover{color:#000761}.rg-fx-titre:focus-visible{outline:2px solid #000761;outline-offset:2px}
+.rg-fx.replie .rg-fx-liste,.rg-fx.replie .rg-fx-rech{display:none}
+button.rg-doc{border:0;background:transparent;font:inherit;cursor:pointer;padding:0}button.rg-doc.occupe{opacity:.5}
+@media print{.rg-docs{display:none!important}}
+
+/* Colonne des cases à cocher : juste la largeur de la case */
+.rg-table th.rg-col-cb,.rg-table td.rg-col-cb{min-width:0;width:34px;max-width:34px;padding:0 6px;text-align:center}
+/* Pièces de la fiche : toujours sur une seule ligne (réduites sur téléphone) */
+.rg-docs{flex-wrap:nowrap;gap:6px;justify-content:flex-start}
+.rg-doc{flex:1 1 0;min-width:0;max-width:104px;width:auto;font-size:13px}
+@media (max-width:520px){.rg-doc{font-size:11.5px;gap:5px}.rg-doc-rond{width:40px;height:40px}.rg-doc-rond svg{width:20px;height:20px}}
+
+/* Ouverture d'une fiche (ordinateur) : la liste glisse à la place des filtres, réduite aux noms ; la fiche prend la place de la liste. */
+@media screen and (min-width:821px){
+  .rg-corps.avec-detail{grid-template-columns:var(--lateral) 10px minmax(0,1fr)}
+  .rg-corps.avec-detail .rg-lateral,.rg-corps.avec-detail .rg-poignee{display:none}
+  .rg-corps.avec-detail .rg-liste{display:flex;grid-column:1;grid-row:1;animation:rg-glisse .32s cubic-bezier(.2,.7,.2,1)}
+  .rg-corps.avec-detail .rg-detail{grid-column:3;grid-row:1;animation:rg-entre .32s .05s cubic-bezier(.2,.7,.2,1) backwards}
+  .rg-corps.avec-detail .rg-outils>:not(.rg-recherche),.rg-corps.avec-detail .rg-actifs,.rg-corps.avec-detail .rg-note,.rg-corps.avec-detail .rg-pager,.rg-corps.avec-detail .rg-table thead{display:none}
+  .rg-corps.avec-detail .rg-recherche{min-width:0;max-width:none;width:100%}
+  .rg-corps.avec-detail .rg-table{table-layout:fixed}
+  .rg-corps.avec-detail .rg-table .rg-col-cb,.rg-corps.avec-detail .rg-table td:nth-child(n+4){display:none}
+  .rg-corps.avec-detail .rg-table td{min-width:0;max-width:none;padding:9px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+  .rg-corps.avec-detail .rg-table td:nth-child(2){width:50%;padding-left:12px}
+  .rg-corps.avec-detail .rg-table td:nth-child(3){width:50%;font-weight:700;color:#000761}
+  .rg-corps.avec-detail .rg-table td.rg-nom{font-weight:700}
+}
+@keyframes rg-glisse{from{transform:translateX(calc(100% + 24px));opacity:.35}to{transform:none;opacity:1}}
+@keyframes rg-entre{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.rg-corps.avec-detail .rg-liste,.rg-corps.avec-detail .rg-detail{animation:none!important}}
+
+/* Fiche : pastilles oui/non, âge, pièces sur une seule ligne, noms de groupe sur une ligne */
+.rg-badge{display:inline-flex;align-items:center;gap:5px}.rg-badge.non{background:#f6e3e1;color:#6b1a12}.rg-badge.ok svg{color:#1a7a3a}.rg-badge.non svg{color:#b42318}
+.rg-age{color:#6a6c79}.rg-champs a{color:#000761}
+.rg-docs{flex-wrap:nowrap!important}
+.rg-fx-lib,.rg-lib{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal!important}
+.rg-fx-n,.rg-cnt,.rg-tag{flex:none}

@@ -1,0 +1,14 @@
+{
+  // Worker « applications » : la suite *craft (Word, Excel, PowerPoint, PDF, …) assemblée comme sur GitHub Pages (apps.txt, lignes « release »).
+  // Le site est construit par « node construire.mjs » (télécharge la dernière version publiée de chaque application) puis servi par
+  // Cloudflare (Workers Static Assets). Aucune adresse publique : l'intranet le joint par la liaison de service APPLICATIONS,
+  // après avoir vérifié la connexion (ou le caractère « Public » de l'outil dans la feuille).
+  // Déploiement : Cloudflare Workers Builds, dossier racine cloudflare/applications, commande de build « node construire.mjs ».
+  "name": "applications",
+  "main": "index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./build", "binding": "ASSETS" },
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <script>if (window.top !== window.self) document.documentElement.remove();</script>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Intranet : les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon, réunis au même endroit.">
+  <meta name="theme-color" content="#000761">
+  <title>Outils · Intranet</title>
+  <link rel="icon" type="image/png" href="assets/fsggb.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body>
+  <header class="topbar" id="bar"></header>
+  <main class="shell">
+    <div class="home-head">
+      <div><h1>Outils</h1><p class="muted">Toutes les applications de la fédération.</p></div>
+    </div>
+    <p id="guest-note" class="guest-note" hidden>Les applications publiques sont utilisables sans compte. <a href="index.html?connexion=1" id="guest-login">Connectez-vous</a> avec votre adresse @fsggb.fr pour les applications réservées.</p>
+    <p><button id="voir-masquees" class="text-button" type="button" hidden></button></p>
+    <div id="apps" aria-label="Applications"></div>
+    <p id="none" class="muted" hidden>Aucune application ne correspond à votre recherche.</p>
+  </main>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="/ChatGDB/panneau.js" data-contexte="outils"></script>
+  <script src="portail.js"></script>
+  <script src="entrees.js"></script>
+  <script src="outils-edition.js"></script>
+  <script src="outils.js"></script>
+</body>
+</html>

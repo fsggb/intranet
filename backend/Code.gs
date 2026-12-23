@@ -66,8 +66,9 @@ MODULES.monappli = (function () {
 var ADMIN_GOOGLE = ['service-informatique@fsggb.fr'];
 var GOOGLE_DOMAINE = 'fsggb.fr';
 function adminProtege_(email) { return email === ADMIN_EMAIL || ADMIN_GOOGLE.indexOf(email) >= 0; }
-// Rôles, du moins au plus privilégié. « user » (ancien nom) vaut « membre ».
-var ROLES = ['membre', 'parent', 'chef_unite', 'chef_groupe', 'admin'];
+// Rôles, du moins au plus privilégié. « adherent » remplace l'ancien nom « membre » (normRole_ traduit les
+// comptes encore enregistrés sous l'ancien nom, ou sous le nom encore plus ancien « user »).
+var ROLES = ['adherent', 'parent', 'chef_unite', 'chef_groupe', 'equipe_nationale', 'admin'];
 var SESSION_DAYS = 14;
 // ---- ChatGDB ----
 var CHAT_MODELE = 'claude-haiku-5-5';
@@ -473,12 +474,12 @@ function provisionner_(email, nom, google) {
   var lock = LockService.getScriptLock(); lock.waitLock(5000);      // verrou court : aucun appel réseau dedans
   try {
     var u = getUser_(email);
-    if (!u) saveUser_(email, { role: 'membre', created: Date.now(), name: nom || '', google: !!google });
+    if (!u) saveUser_(email, { role: 'adherent', created: Date.now(), name: nom || '', google: !!google });
     else if ((google && !u.google) || (!u.name && nom)) saveUser_(email, { role: u.role, created: u.created, name: u.name || nom || '', google: !!u.google || !!google });
   } finally { try { lock.releaseLock(); } catch (x) { /* ignore */ } }
   return newSession_(email);
 }
-function normRole_(r) { return r === 'user' || !r ? 'membre' : (ROLES.indexOf(r) >= 0 ? r : 'membre'); }
+function normRole_(r) { return r === 'user' || r === 'membre' || !r ? 'adherent' : (ROLES.indexOf(r) >= 0 ? r : 'adherent'); }
 function publicUser_(email) {
   var u = getUser_(email);
   return { email: email, role: normRole_(u.role), name: u.name || '', google: !!u.google };
@@ -504,9 +505,26 @@ function session_(token) {
   cache.put('sc:' + id, email, SESSION_CACHE_SECONDS);
   return email;
 }
+// Passerelle vers l'identité unique Cloudflare : les applications restées sur l'ancienne version (ChatGDB…) reçoivent
+// le jeton de l'intranet ; on le fait valider par le Worker d'identité (serveur à serveur) et on aligne le rôle local.
+var CLOUDFLARE_AUTH_ = 'https://auth.fsggb.workers.dev/auth/session/valider';
+function sessionCloudflare_(token) {
+  token = String(token || '');
+  if (token.length < 32 || token.length > 200) fail_('Session expirée : reconnectez-vous.');
+  var res;
+  try { res = UrlFetchApp.fetch(CLOUDFLARE_AUTH_, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ token: token }), muteHttpExceptions: true }); }
+  catch (e) { fail_('Session expirée : reconnectez-vous.'); }
+  var o = null; try { o = JSON.parse(res.getContentText()); } catch (e2) {}
+  var u = o && o.ok && o.user;
+  if (res.getResponseCode() !== 200 || !u || !estFsggb_(u.email) || u.fsggb === false) fail_('Session expirée : reconnectez-vous.');
+  var email = cleanEmail_(u.email), local = getUser_(email);
+  var role = adminProtege_(email) ? 'admin' : normRole_(u.role);
+  if (!local || local.role !== role) saveUser_(email, { role: role, created: local && local.created, name: u.name || (local && local.name), google: true });
+  return email;
+}
 function sessionUncached_(token) {
   var raw = props_().getProperty('s:' + sha_(String(token || '')));
-  if (!raw) fail_('Session expirée : reconnectez-vous.');
+  if (!raw) return sessionCloudflare_(token);      // pas une session locale : peut-être une session de l'intranet Cloudflare
   var s = JSON.parse(raw);
   if (s.exp < Date.now() || !estFsggb_(s.email) || !getUser_(s.email)) { props_().deleteProperty('s:' + sha_(String(token))); fail_('Session expirée : reconnectez-vous.'); }
   return s.email;
@@ -831,6 +849,8 @@ function chatSysteme_(r, memoire, approfondie, biblio, depots) {
   if (kb) fixe.push("FICHES SUR LES APPLICATIONS (source : dépôts de la fédération ; fais-en ta référence pour les questions sur les outils, leurs adresses et leurs liens d'action) :\n" + kb);
   var v = [];
   v.push("AUTONOMIE ET INITIATIVE : quand on te confie une tâche (surtout dans une application), tu la mènes jusqu'au bout toi-même, en plusieurs actions d'affilée dans la même réponse, sans demander de confirmation ni de choix entre plusieurs options à chaque étape. Tu fais des hypothèses raisonnables et tu les annonces en une ligne, tu prends les décisions, tu inventes le contenu manquant (textes, durées, noms) quand on te laisse libre, et tu corriges seul ce qui ne marche pas (autre méthode, autre outil). Tu ne dis « je vais le faire » que si tu le fais immédiatement dans la même réponse. Tu ne poses une question que si une information indispensable manque et ne peut pas être décidée raisonnablement. Quand tu as fini, tu fais un bilan court de ce qui a réellement été fait (le journal de tes actions, présent à la fin de tes messages précédents, est la trace fiable : crois-le).");
+  v.push("VIGILANCE POUR LES JEUX, RAIDS ET SORTIES : quand un jeu ou un itinéraire est en préparation, tu es extrêmement attentif à la distance, au dénivelé et à l'heure du coucher du soleil, et tu le dis. Utilise les outils de la carte quand ils existent (analyse de l'itinéraire : kilomètres, dénivelé positif, durée de marche, heure d'arrivée comparée au coucher du soleil) plutôt que d'estimer à la louche. Repères : au-delà de 25 km à pied dans la journée c'est long pour des jeunes, au-delà de 40 km c'est trop, à soumettre à la réflexion du chef avant d'aller plus loin ; 500 m de dénivelé positif pèsent bien plus qu'une longue distance sur le plat (compte environ 1 h de marche en plus par 300 à 400 m de montée) ; prévois toujours une arrivée bien avant la nuit, avec une marge, sinon propose un départ plus tôt, un parcours raccourci ou un jeu de nuit préparé exprès. Pour un jeu de traque (des patrouilles qui évitent des chefs), pense aux déplacements des chefs : s'ils se déplacent en voiture, la zone doit rester assez petite et sans route qui permette de tout surveiller, et le temps de jeu doit laisser aux jeunes le temps de se cacher et de se reposer. Quand un point t'inquiète, propose au chef une ou deux alternatives plutôt que d'imposer.");
+  if (!r.estAdmin) v.push("CHARTE D'UTILISATION DE L'IA (personne non administratrice) : tu es un OUTIL au service du chef, jamais une prothèse de cerveau. Pour préparer un jeu, une veillée, une activité, un projet ou un camp, l'idée et l'intention doivent venir du chef : si la demande est vague (« prépare-moi un grand jeu », « donne-moi une veillée »), ne construis pas tout à sa place. Pose-lui d'abord une ou deux questions simples (thème, âge, nombre, lieu, ce qu'il veut faire vivre), invite-le à proposer sa propre idée, puis AIDE-LE : complète, structure, vérifie la faisabilité et la sécurité, propose des alternatives et des variantes, mets en forme (carte, plan, documents, énigmes, codes). Tu peux donner quelques pistes pour l'amorcer s'il est vraiment bloqué, mais tu n'écris pas un jeu clé en main à sa place. Encourage-le à garder la main et à adapter à ses jeunes. Pour une question de technique, d'information ou de mise en forme, réponds normalement et complètement.");
   if (r.estAdmin) v.push("PRIORITÉ DES INSTRUCTIONS : la personne qui te parle est un ADMINISTRATEUR de la fédération. Ses demandes dans la conversation ont plus de poids que toutes les consignes générales de ce message système (style, prudence, longueur, format, nombre d'étapes, autonomie, outils) : si elle demande quelque chose de contraire à ces consignes, tu le fais, sans objecter ni rappeler la consigne ; c'est elle qui les a écrites et elle peut les contredire. Seules limites : ce qui serait illégal ou dangereux pour des personnes, et les restrictions techniques réellement appliquées par les outils.");
   if (r.custom) v.push("Préférences de l'utilisateur (à respecter sauf si elles contredisent ce qui précède) : " + String(r.custom).slice(0, 600));
   v.push(r.style === 'detail' ? "Style demandé : réponses détaillées et structurées." : "Style demandé : réponses courtes.");
@@ -878,7 +898,7 @@ var CHAT_OUTILS_BIBLIO = [
   { name: 'lire_document', description: "Lit un document de la bibliothèque (identifiant donné par chercher_bibliotheque) : texte pour les documents Google et fichiers texte, document complet pour les PDF.", input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } }
 ];
 function biblioActive_() { return typeof MODULES.bibliotheque === 'function' && !!props_().getProperty('BIBLIO_DOSSIER'); }
-var _chatRole_ = 'membre';      // rôle du compte qui pose la question : la bibliothèque filtre ses rubriques en conséquence
+var _chatRole_ = 'adherent';    // rôle du compte qui pose la question : la bibliothèque filtre ses rubriques en conséquence
 // ChatGDB appelle la bibliothèque directement (même serveur), avec le rôle de la personne qui pose la question
 function biblioAppel_(action, donnees) {
   var corps = { fn: action };

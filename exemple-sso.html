@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exemple de connexion unifiée</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1f2430}code{background:#f1f0f8;padding:1px 5px;border-radius:4px}button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #c9c5b6;background:#fff;cursor:pointer}</style>
+</head>
+<body>
+<h1>Exemple d’outil</h1>
+<p id="etat">Connexion en cours…</p>
+<p><button id="entrer" hidden>Se connecter</button> <button id="sortir" hidden>Se déconnecter</button></p>
+<p><small>Modèle minimal d’un outil de la fédération : une balise <code>script</code>, quelques lignes. Voir <code>docs/connexion-unifiee.md</code>.</small></p>
+<script src="sso.js" data-scopes="profil" data-app="Exemple"></script>
+<script>
+  ScoutHubSSO.ready.then(user => {
+    document.getElementById("etat").textContent = user ? "Bonjour " + (user.name || user.email) + " (" + user.role + (user.fsggb ? "" : ", hors fédération") + ")" : "Vous n’êtes pas connecté.";
+    document.getElementById("sortir").hidden = !user; document.getElementById("entrer").hidden = !!user;
+  });
+  document.getElementById("entrer").onclick = () => ScoutHubSSO.login().then(() => location.reload()).catch(e => alert(e.message));
+  document.getElementById("sortir").onclick = () => ScoutHubSSO.logout().then(() => location.reload());
+</script>
+</body>
+</html>

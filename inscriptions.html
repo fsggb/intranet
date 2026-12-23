@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <script>if (window.top !== window.self) document.documentElement.remove();</script>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000761">
+  <title>Inscriptions · Intranet</title>
+  <link rel="icon" type="image/png" href="assets/fsggb.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body data-onglet="inscriptions">
+  <header class="topbar" id="bar"></header>
+  <main class="shell" id="main" hidden>
+    <h1>Inscriptions</h1>
+    <p class="muted" id="ins-portee">Les inscriptions qui vous concernent : chaque chef voit son groupe ou son unité.</p>
+    <div class="dash-cards" id="cartes"></div>
+    <p class="muted" id="ins-note" hidden></p>
+  </main>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="/ChatGDB/panneau.js" data-contexte="inscriptions"></script>
+  <script src="onglet.js"></script>
+  <script src="inscriptions.js"></script>
+</body>
+</html>

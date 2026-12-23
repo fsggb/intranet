@@ -5,35 +5,52 @@
   <script>if (window.top !== window.self) document.documentElement.remove();</script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mon compte · ScoutHub</title>
+  <title>Mon compte · Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
 </head>
 <body>
   <header class="topbar" id="bar"></header>
-  <main class="shell narrow">
-    <p class="label">ScoutHub</p>
+  <main class="shell" id="main" hidden>
     <h1>Mon compte</h1>
+    <p class="muted">Votre identité, vos applications et votre session.</p>
 
-    <section class="panel stack" aria-labelledby="id-title">
+    <div class="atabs" role="tablist" id="c-tabs"><button type="button" role="tab" data-p="profil" aria-selected="true">Profil</button><button type="button" role="tab" data-p="applis" aria-selected="false">Mes applications</button><button type="button" role="tab" data-p="chatgdb" aria-selected="false" id="c-tab-chatgdb" hidden>ChatGDB</button><button type="button" role="tab" data-p="appsaut" aria-selected="false">Sites connectés</button><button type="button" role="tab" data-p="session" aria-selected="false">Session</button></div>
+    <section class="panel stack" data-panneau="appsaut" hidden aria-labelledby="aa-titre">
+      <h2 id="aa-titre">Sites et applications autorisés</h2>
+      <p class="muted">Sites qui peuvent vous reconnaître grâce à votre compte de la fédération. Retirer un accès les déconnecte immédiatement.</p>
+      <ul class="aa-liste" id="aa-liste"><li class="muted">Chargement…</li></ul>
+    </section>
+    <section class="panel stack c-chatgdb" data-panneau="chatgdb" hidden aria-label="Réglages de ChatGDB"><iframe id="c-cg" title="Réglages de ChatGDB" loading="lazy"></iframe></section>
+    <section class="panel stack" data-panneau="profil" aria-labelledby="id-title">
       <h2 id="id-title">Identité</h2>
+      <div class="c-identite"><span id="c-avatar"></span><div><strong id="c-nom"></strong><small id="c-email2" class="muted"></small></div></div>
       <dl class="facts">
         <div><dt>Adresse e-mail</dt><dd id="c-email">…</dd></div>
         <div><dt>Profil</dt><dd id="c-role">…</dd></div>
-        <div><dt>Fichiers</dt><dd>Vos fichiers restent sur votre appareil : ScoutHub n’en conserve aucune copie.</dd></div>
+        <div><dt>Ce que vous pouvez faire</dt><dd id="c-droits">…</dd></div>
+        <div><dt>Connexion</dt><dd id="c-mode">…</dd></div>
+        <div><dt>Fichiers</dt><dd>Vos fichiers restent sur votre appareil : l’intranet n’en conserve aucune copie.</dd></div>
       </dl>
     </section>
 
-    <section class="panel stack" aria-labelledby="out-title">
+    <section class="panel stack" id="mes-applications" data-panneau="applis" aria-labelledby="apps-title" hidden>
+      <h2 id="apps-title">Mes applications</h2>
+      <p class="muted">Choisissez les applications que vous voulez voir : l’icône œil sur une tuile (onglet Outils) la masque pour vous seul ; retrouvez-la ici pour la remettre. Cela ne concerne que cet appareil.</p>
+      <ul class="user-list" id="c-masquees"></ul>
+      <p class="muted" id="c-aucune" hidden>Aucune application masquée.</p>
+    </section>
+
+    <section class="panel stack" data-panneau="session" aria-labelledby="out-title" hidden>
       <h2 id="out-title">Session</h2>
       <p class="muted">La session reste ouverte 14 jours sur cet appareil.</p>
-      <button id="logout" class="ghost" type="button">Se déconnecter</button>
+      <div class="c-actions"><button id="changer" class="ghost" type="button">Changer de compte</button><button id="logout" class="ghost" type="button">Se déconnecter</button></div>
     </section>
   </main>
-  <footer>ScoutHub · FSGGB · <a href="https://github.com/fsggb/ScoutHub">Code source</a></footer>
   <script src="config.js"></script>
   <script src="common.js"></script>
+  <script src="portail.js"></script>
   <script src="compte.js"></script>
 </body>
 </html>

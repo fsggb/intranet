@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Page d'essai de la connexion unifiée FSGGB. Enregistrez-la et ouvrez-la telle quelle (fichier local) ou servez-la en http.
+     Rien à installer ni à déclarer. Sur un fichier local, touchez/cliquez n'importe où pour ouvrir la connexion. -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essai connexion FSGGB</title>
+<style>
+ body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f4f0e4;font:16px/1.5 system-ui,sans-serif;color:#1f2430}
+ .c{width:min(380px,calc(100% - 32px));background:#fff;border-radius:20px;box-shadow:0 12px 40px #00076122;padding:28px 24px;text-align:center}
+ .av{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#000761;color:#fff;display:grid;place-items:center;font-size:34px;font-weight:700;margin:0 auto 12px}
+ h1{font-size:20px;margin:0}.m{color:#6b6f86;font-size:14px;overflow-wrap:anywhere}
+ .b{display:inline-block;margin:8px 4px 0;padding:3px 12px;border-radius:99px;font-size:13px;background:#e8e5f6;color:#2a2670}.b.ok{background:#dcf5e3;color:#1a7f37}.b.no{background:#fff1cc;color:#8a5a00}
+ button{margin-top:18px;font:inherit;padding:9px 18px;border-radius:10px;border:1px solid #c9c5b6;background:#fff;cursor:pointer}
+</style></head>
+<body><div class="c" id="c">Chargement…</div>
+<script src="https://intranet.fsggb.workers.dev/sso.js" data-scopes="profil" data-app="Essai"></script>
+<script>
+  const ROLES = { adherent: "Adhérent", parent: "Parent", chef_unite: "Chef d’unité", chef_groupe: "Chef de groupe", equipe_nationale: "Équipe nationale", admin: "Administrateur" };
+  const esc = t => String(t || "").replace(/[&<>"]/g, x => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]));
+  function montrer(u) {
+    if (!u) { c.innerHTML = '<div class="av">?</div><h1>Pas connecté</h1><p class="m">Touchez ou cliquez n’importe où pour vous connecter avec la fédération.</p>'; return; }
+    const nom = u.name || u.email.split("@")[0], init = nom.split(/[\s.-]+/).slice(0, 2).map(x => x[0]).join("").toUpperCase();
+    c.innerHTML = (u.picture ? '<img class="av" alt="" referrerpolicy="no-referrer" src="' + esc(u.picture) + '">' : '<div class="av">' + esc(init) + '</div>') +
+      '<h1>Bonjour ' + esc(nom) + '</h1><div class="m">' + esc(u.email) + '</div>' +
+      '<span class="b">' + esc(ROLES[u.role] || u.role) + '</span><span class="b ' + (u.fsggb ? 'ok' : 'no') + '">' + (u.fsggb ? 'Membre de la fédération' : 'Compte extérieur') + '</span>' +
+      (u.groupe_id ? '<span class="b">Groupe : ' + esc(u.groupe_id) + '</span>' : '') + (u.unite_id ? '<span class="b">Unité : ' + esc(u.unite_id) + '</span>' : '') +
+      '<div><button id="x">Se déconnecter</button></div>';
+    document.getElementById("x").onclick = () => ScoutHubSSO.logout().then(() => montrer(null));
+  }
+  montrer(null);
+  ScoutHubSSO.ready.then(u => u && montrer(u));                // déjà connecté et autorisé : affiché dès l'ouverture
+  addEventListener("scouthub-sso", e => montrer(e.detail));    // connecté après l'appui initial (fenêtre de connexion)
+</script></body></html>

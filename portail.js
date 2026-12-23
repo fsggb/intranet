@@ -45,9 +45,9 @@
   // La feuille « Outils » pilote toute la grille (outils, sections, ordre, rangées, images, visibilité) : le modèle est construit
   // uniquement à partir d'elle. config.js ne sert plus qu'aux visiteurs sans compte et de secours si la feuille est illisible.
   // Sur l'intranet, les applications hébergées sur GitHub Pages sont servies par le même site (même connexion, même panneau ChatGDB).
-  const RELAYEES = /^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//;
+  const RELAYEES = /^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|SoLeadWorks|ScoutDraft|ScoutCAD|ChatGDB)(\/|$)/;
   const surIntranet = () => !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
-  const reecrire = u => surIntranet() ? String(u).replace(RELAYEES, "$1/") : u;
+  const reecrire = u => Hub.adresseOutil(u);
   function modelePilote(outils, layout) {
     const secs = (layout.sections || []).slice().sort((a, b) => (a.ordre || 0) - (b.ordre || 0)).map(x => ({ id: x.id, titre: x.titre, haut: false, ligne: x.ligne || "r-" + x.id, ordre: x.ordre }));
     const img = t => t.image && /^assets\/icons\/[\w.\-]{1,60}$/.test(t.image) ? t.image : Hub.urlImage(t.image) || ((t.image && /^https:\/\//i.test(t.image) && safeIcon(t.image)) ? t.image : "assets/fsggb.png");

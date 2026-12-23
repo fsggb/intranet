@@ -23,7 +23,7 @@ import { direct, Partage } from "./partage.js";
 import { lancerSynchro } from "./synchro.js";
 import { chatgdbConfig } from "./chatgdb-config.js";
 import { chatgdbOutil } from "./chatgdb-outils.js";
-import { messagerie } from "./messagerie.js";
+import { messagerie, purgerAide } from "./messagerie.js";
 
 export { Partage };
 
@@ -91,6 +91,10 @@ const gestionnaire = {
     return erreur(404, "Adresse inconnue.");
   },
   // Déclencheur régulier (toutes les 15 minutes, voir wrangler.jsonc) : lance le workflow « Synchroniser les applications » de ScoutHub.
-  async scheduled(event, env, ctx) { ctx.waitUntil(lancerSynchro(env)); }
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(lancerSynchro(env));
+    const d = new Date(event.scheduledTime || Date.now());
+    if (d.getUTCHours() === 2 && d.getUTCMinutes() < 15) ctx.waitUntil(purgerAide(env, d.getTime()).catch(e => console.log("purge de l'aide : " + (e && e.message || e))));
+  }
 };
 export default gestionnaire;

@@ -45,7 +45,7 @@
       <p id="ac-etat" class="status" role="status"></p>
       <div class="rg-corps" id="ac-corps">
         <aside class="rg-lateral" aria-label="Filtres">
-          <div class="rg-lat-tete"><strong>Filtrer</strong><button type="button" class="rg-fx-eff" id="ac-effacer" hidden>Tout effacer</button></div>
+          <div class="rg-lat-tete"><strong>Filtrer</strong><button type="button" class="rg-lat-bascule" aria-expanded="false" onclick="this.setAttribute('aria-expanded', String(this.closest('.rg-lateral').classList.toggle('ouvert')))">Filtrer</button><button type="button" class="rg-fx-eff" id="ac-effacer" hidden>Tout effacer</button></div>
           <div id="ac-facettes"></div>
           
         </aside>

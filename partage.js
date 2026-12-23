@@ -13,7 +13,7 @@
       if (!o.assistants.length) ul.append(el("li", { className: "muted", textContent: "Vous n’avez encore partagé votre accès avec personne." }));
       o.assistants.forEach(a => {
         const nom = (a.prenom + " " + a.nom).trim(), quand = a.termine ? "terminé le " + fr(a.expire) : a.expire ? "jusqu’au " + fr(a.expire) : "sans limite de durée";
-        const b = el("button", { type: "button", className: "ghost small", textContent: "Retirer" });
+        const b = el("button", { type: "button", className: "ghost small", textContent: "Retirer", ariaLabel: "Retirer l’accès de " + a.mail });
         b.onclick = async () => { if (!confirm("Retirer l’accès de " + a.mail + " ?")) return; try { await Hub.call("assistantRetirer", { mail: a.mail }); charger(); } catch (e) { say($("pa-etat"), e.message, true); } };
         ul.append(el("li", { className: a.termine ? "pa-fini" : "" }, el("span", {}, el("b", { textContent: nom || a.mail }), nom ? " — " + a.mail : "", el("small", { className: "muted", textContent: " · " + quand })), b));
       });

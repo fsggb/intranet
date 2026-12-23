@@ -29,6 +29,8 @@ window.SCOUTHUB_INTRANET = "intranet.fsggb.workers.dev";   // en mode GitHub, au
 // Miroir chiffré des feuilles Google (cloudflare/donnees/) : administrateur seul, après confirmation Google.
 window.SCOUTHUB_DONNEES_API = "https://donnees.fsggb.workers.dev";
 window.SCOUTHUB_CHAT_API = "https://scouthub.fsggb.workers.dev";   // ChatGDB sans Apps Script (crédits, paramètres de conversation)
+// Contrôle anti-robot Cloudflare Turnstile : clé PUBLIQUE du widget (vide = contrôle désactivé). Voir docs/anti-robot.md.
+window.SCOUTHUB_TURNSTILE = "";
 // Applications proposées dans le portail : une seule entrée par application, sous son nom d’origine.
 (() => {
 const O = location.hostname === "intranet.fsggb.workers.dev" ? "" : "https://fsggb.github.io/";   // sur l'intranet : mêmes pages, même connexion
@@ -62,7 +64,7 @@ window.SCOUTHUB_APPS = [
   { group: "Création", name: "After Effects", desc: "Effets visuels et compositing", url: "AfterEffects/", icon: "assets/icons/AfterEffects.png", local: true },
   { group: "Création", name: "Pro Tools", desc: "Studio audio et mixage", url: "ProTools/", icon: "assets/icons/ProTools.svg", local: true },
   { group: "Création", name: "Substance Painter", desc: "Peinture de textures 3D", url: "SubstancePainter/", icon: "assets/icons/SubstancePainter.svg", local: true },
-  { group: "Conception et CAO", featured: true, crop: true, name: "SoLeadWorks", desc: "Conception 3D pour le froissartage", url: O + "CathIA/", icon: "assets/icons/CathIA.jpg", local: true },
+  { group: "Conception et CAO", featured: true, crop: true, name: "SoLeadWorks", desc: "Conception 3D pour le froissartage", url: O ? O + "SoLeadWorks/" : "CathIA/", icon: "assets/icons/CathIA.jpg", local: true },
   // SoLeadWorks, AutoCAD (CADCraft) et SolidWorks (SolidCraft) se publient désormais seuls (ScoutCraft, ScoutDraft,
   // ScoutCAD ont chacun leur propre workflow Pages) : adresses absolues, même domaine que ScoutHub (connexion partagée).
   { group: "Conception et CAO", name: "AutoCAD", desc: "Dessin technique 2D et 3D", url: O + "ScoutDraft/?lang=fr", icon: "assets/icons/ScoutDraft.png", local: true },

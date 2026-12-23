@@ -18,7 +18,7 @@
     const email = $("email").value.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return say($("auth-status"), "Saisissez une adresse e-mail valide.", true);
     $("auth-submit").disabled = true; say($("auth-status"), "Envoi du code…");
-    try { await Hub.call("codeDemander", { email }); sentTo = email; $("sent-to").textContent = email; $("code").value = ""; step(2); cooldown(45); }
+    try { await Hub.call("codeDemander", { email, humain: await Hub.jetonHumain() }); sentTo = email; $("sent-to").textContent = email; $("code").value = ""; step(2); cooldown(45); }
     catch (e) { say($("auth-status"), e.message, true); }
     finally { $("auth-submit").disabled = false; }
   }
@@ -79,6 +79,7 @@
       $("g-block").hidden = false;      // affiché d'abord : la largeur disponible devient mesurable (téléphone)
       google.accounts.id.renderButton($("g-btn"), { theme: "outline", size: "large", shape: "pill", text: "continue_with", locale: "fr", width: Math.max(200, Math.min(340, $("auth-form").clientWidth || 340)) });
     };
+    s.onerror = () => { $("auth-autre").open = true; say($("auth-status"), "La connexion Google n’a pas pu se charger (réseau ou bloqueur de publicités). Utilisez le code reçu par e-mail."); };
     document.head.append(s);
   }
 
@@ -90,8 +91,8 @@
     }
     Hub.renderBar(null, "Connexion");
     $("home").hidden = true; $("auth").hidden = false;
-    if (!window.SCOUTHUB_API) say($("auth-status"), "Le serveur ScoutHub n’est pas encore configuré (config.js).", true);
-    setTimeout(() => $("email").focus(), 0);
+    if (!window.SCOUTHUB_API) say($("auth-status"), "Le serveur de l’intranet n’est pas encore configuré (config.js).", true);
+    if ($("auth-autre").open) setTimeout(() => $("email").focus(), 0);   // le champ est dans un volet replié : rien à cibler tant qu'il n'est pas ouvert
   }
 
   // ---------- accueil : tableau de bord léger (raccourcis). La grille d'applications vit désormais sur outils.html,
@@ -104,7 +105,7 @@
     { const n = Hub.noticePartage(Hub.user); if (n && !document.querySelector(".notice-partage")) $("hello").after(n); }
     // Les boutons de l'accueil suivent la barre d'onglets : on n'affiche que ce qui concerne la personne.
     const permis = new Set(Hub.tabs(Hub.user).map(t => t[2]));
-    document.querySelectorAll("#home a.dash-card").forEach(a => { if (!permis.has(a.getAttribute("href"))) a.remove(); });
+    document.querySelectorAll("#home a.dash-card").forEach(a => { if (!permis.has(a.getAttribute("href")) && a.getAttribute("href") !== "guide.html") a.remove(); });
     // Images des boutons (feuille « Accueil » du classeur ; Outils n'y figure pas : image du menu des outils).
     const IMG = { "documentation.html": "Images/Accueil_Images/3.Documentation.jpg", "inscriptions.html": "Images/Accueil_Images/4.Image.082418.jpg", "partage.html": "Images/Accueil_Images/5.Image.121659.jpg" };   // par défaut (version sans serveur) ; la feuille « Accueil » du classeur fait foi quand elle répond
     Hub.call("menu", { menu: "Accueil" }).then(o => { o.rubriques.forEach(r => { const n = r.nom.toLowerCase(); if (n === "documentation") IMG["documentation.html"] = r.image; if (n === "inscriptions") IMG["inscriptions.html"] = r.image; if (n === "partage aux assistants") IMG["partage.html"] = r.image; }); }).catch(() => {}).finally(() => document.querySelectorAll("#home a.dash-card").forEach(c => Hub.fondCarte(c, IMG[c.getAttribute("href")])));
@@ -122,6 +123,6 @@
     if (Hub.user) showHome(); // sinon : on attend la vérification de la session (showAuth déjà affiché ci-dessous)
     else showAuth();
     Hub.call("me").then(o => { Hub.user = o.user; Hub.cacheUser(o.user); enter(); })
-      .catch(() => { store.set(null); Hub.user = null; showAuth(); });
+      .catch(e => { if (e && e.reseau && Hub.user) return; if (!(e && e.reseau)) store.set(null); Hub.user = null; showAuth(); });
   } else showAuth();
 })();

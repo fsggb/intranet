@@ -10,7 +10,7 @@
   { const c = Hub.cachedUser(); if (c) { Hub.renderBar(c, "Documentation"); Hub.renderTabs("documentation", c); Hub.montrerMain(); } }
   const user = await Hub.requireUser(); if (!user) return;
   Hub.renderBar(user, "Documentation"); Hub.renderTabs("documentation", user);
-  document.title = titre + " · ScoutHub";
+  document.title = titre + " · Intranet";
   const lienRub = d => "rubrique.html?r=" + encodeURIComponent(rub) + (d && d.length ? "&d=" + encodeURIComponent(d.join("|")) : "");
   const fil = [{ label: "Accueil", href: "index.html" }, { label: "Documentation", href: "documentation.html" }];
   if (rub) fil.push({ label: rub, href: lienRub([]) });
@@ -19,6 +19,7 @@
   Hub.renderFil(fil, { haut: fil[fil.length - 2] });
   const main = $("main"); main.hidden = false; main.textContent = "";
   const src = window.Explorateur && Explorateur.urlIntegree(url);
+  main.append(el("h1", { className: "sr-only", textContent: titre }));
   const page = el("section", { id: "ex-page", className: "ex-page" });
   if (!src) { page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document ne peut pas s’afficher ici" }), url && /^https:\/\//.test(url) ? el("p", {}, el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: "Ouvrir dans un nouvel onglet" })) : el("p", { textContent: "Adresse du document absente ou non reconnue." })))); main.append(page); return; }
   const charge = el("div", { className: "ex-chargement", role: "status", ariaLabel: "Chargement du document" }, el("div", { className: "ex-spin" }));

@@ -17,14 +17,16 @@ import { jetonGoogle } from "../../src/auth.js";
 const PAGES = { CathIA: "https://soleadworks.pages.dev", ScoutMap: "https://scoutmaps.pages.dev" };   // outils = simples sites statiques déployés par Cloudflare Pages depuis leur dépôt (aucun Worker)
 const OUTILS = { ChatGDB: "CHATGDB", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTCAD" };
 const SANS_VIGNETTE = new Set(["ChatGDB", "ScoutMap"]);
-const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/ScoutHub/";
+const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/intranet/";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
 const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
 // Fichiers servis sans session : la page de connexion du portail et la page Outils en mode invité (aucune adresse d'application dans les fichiers : la liste vient du serveur, filtrée selon les droits).
 const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "common.js", "app.js", "scouthub-client.js", "sso.js", "exemple-sso.html", "assets/fsggb.png",
   // mode invité : la page Outils est la même pour tous ; le serveur n'envoie que les outils « Public » à qui n'a pas de session
-  "outils.html", "outils.js", "outils-edition.js", "portail.js", "entrees.js"]);
-const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(LEGACY|GOOGLE_CLIENT_ID|API|AUTH_API|INTRANET)\s*=/;
+  "outils.html", "outils.js", "outils-edition.js", "portail.js", "entrees.js",
+  // guide et questions fréquentes : aide aussi la personne qui n'arrive pas à se connecter (aucune donnée, aucune adresse interne)
+  "guide.html", "guide.js"]);
+const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(LEGACY|GOOGLE_CLIENT_ID|API|AUTH_API|INTRANET|TURNSTILE)\s*=/;
 const enc = new TextEncoder();
 const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const extOf = p => { const i = p.lastIndexOf("."); return i < 0 ? "" : p.slice(i); };
@@ -169,7 +171,7 @@ async function miniature(env, jetonMini, ctx, taille) {
 }
 
 // Petite vignette du logo de la fédération dans un coin de chaque application servie par l'intranet (clic = retour au portail).
-const VIGNETTE = '<a id="fsggb-vignette" href="/index.html" title="Retour à ScoutHub" aria-label="Retour à ScoutHub" style="all:initial;position:fixed;left:10px;bottom:10px;z-index:2147483000;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,7,97,.35);display:grid;place-items:center;cursor:pointer;opacity:.88"><img src="/assets/fsggb.png" alt="" style="width:22px;height:22px;object-fit:contain;display:block"></a><script>if(top!==self){var v=document.getElementById("fsggb-vignette");if(v)v.remove()}</script>';
+const VIGNETTE = '<a id="fsggb-vignette" href="/index.html" title="Retour à l’intranet" aria-label="Retour à l’intranet" style="all:initial;position:fixed;left:10px;bottom:10px;z-index:2147483000;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,7,97,.35);display:grid;place-items:center;cursor:pointer;opacity:.88"><img src="/assets/fsggb.png" alt="" style="width:22px;height:22px;object-fit:contain;display:block"></a><script>if(top!==self){var v=document.getElementById("fsggb-vignette");if(v)v.remove()}</script>';
 function avecVignette(rep) {
   return rep;   // plus de pastille : les outils s'affichent exactement comme dans leur dépôt
 }
@@ -208,7 +210,7 @@ export default {
       const { o } = await auth(env, "/auth/app/code", { origine, challenge: corps.challenge, scopes: corps.scopes, nom: "", consentir: false, token: jeton });
       return reponseJson(200, o && o.code ? { ok: true, code: o.code } : { ok: false, raison: o && o.consentement ? "autorisation" : "non_connecte" }, cors);
     }
-    const cle0 = (p === "/" ? "index.html" : p.replace(/^\/(ScoutHub\/)?/, ""));   // « /ScoutHub/common.js » (appelé par les applications) = « common.js »
+    const cle0 = (p === "/" ? "index.html" : p.replace(/^\/((ScoutHub|intranet)\/)?/, ""));   // « /ScoutHub/common.js » (appelé par les applications) = « common.js »
     if (lecture && PUBLICS.has(cle0)) return fichier(cle0, false, req);
     if (lecture && cle0 === "config.js" && !(await session(req, env))) {   // sans session : seulement l'identité (pas la liste des applications)
       const reduit = String(FICHIERS["config.js"].data).split("\n").filter(l => CONFIG_PUBLIQUE.test(l)).join("\n");
@@ -279,7 +281,7 @@ export default {
     // ----- pages et fichiers -----
     if (!lecture) return erreur(405, "Méthode refusée.");
     if (p === "/" || p.endsWith("/")) p += "index.html";
-    if (p.startsWith("/ScoutHub/")) p = p.slice(9);   // les outils publiés sur GitHub Pages appellent /ScoutHub/config.js, /ScoutHub/common.js…
+    p = p.replace(/^\/(ScoutHub|intranet)\//, "/");   // les outils publiés sur GitHub Pages appellent /ScoutHub/config.js, /ScoutHub/common.js…
     const cle = p.replace(/^\//, "");
     if (FICHIERS[cle]) return fichier(cle, true, req);
     // Pas une page de ScoutHub (Word/, Excel/, …) : relayé depuis la production, SANS le cookie ni aucun en-tête de session.

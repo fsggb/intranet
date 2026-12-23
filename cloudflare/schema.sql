@@ -99,7 +99,8 @@ CREATE TABLE IF NOT EXISTS habilitations (
   role TEXT NOT NULL,                     -- chef_groupe | chef_unite
   groupe_id TEXT,
   unite_id TEXT,
-  maj INTEGER NOT NULL
+  maj INTEGER NOT NULL,
+  expire INTEGER                          -- fin d'un partage à un assistant (ms) ; vide : sans limite
 );
 -- Ouverture des données sensibles : jeton de 15 minutes obtenu par ré-authentification Google récente (empreinte seule).
 CREATE TABLE IF NOT EXISTS sessions_donnees (

@@ -10,7 +10,7 @@
   <meta property="og:title" content="Intranet de la fédération">
   <meta property="og:description" content="Les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://fsggb.github.io/ScoutHub/assets/fsggb.png">
+  <meta property="og:image" content="https://intranet.fsggb.workers.dev/assets/fsggb.png">
   <title>Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
   <link rel="stylesheet" href="styles.css">
@@ -27,13 +27,13 @@
         <p>Les outils numériques de la fédération, réunis au même endroit.</p>
         <ul>
           <li><span><b>ChatGDB</b>, l’assistant de la fédération : questions, documents, aide à la rédaction.</span></li>
-          <li><span>La <b>bibliothèque</b> de documents selon votre rôle.</span></li>
+          <li><span>La <b>documentation</b> de la fédération, selon votre profil.</span></li>
           <li><span>Les applications publiques restent <b>utilisables sans compte</b>.</span></li>
         </ul>
-        <small>Aucun mot de passe n’existe : rien à retenir, rien à voler. Vos fichiers restent dans votre navigateur ou votre Drive Google, jamais sur nos serveurs.</small>
+        <small>Aucun mot de passe n’existe : rien à retenir, rien à voler. Les fichiers créés avec les applications restent sur votre appareil ou dans votre Drive Google.</small>
       </aside>
       <div class="auth-main">
-        <a class="auth-back" id="auth-back" href="index.html">← Retour aux applications</a>
+        <a class="auth-back" id="auth-back" href="outils.html">← Retour aux applications</a>
         <p class="label">Espace de travail FSGGB</p>
         <h1 id="auth-title">Connexion</h1>
         <p class="auth-why">Toutes les adresses <b>@fsggb.fr</b> sont des comptes Google : connectez-vous avec Google.</p>
@@ -55,11 +55,12 @@
             <button id="code-submit" class="primary" type="submit">Se connecter</button>
             <p class="code-links"><button id="code-resend" class="text-button" type="button">Renvoyer un code</button><button id="code-back" class="text-button" type="button">Changer d’adresse</button></p>
           </div>
-          <p id="auth-status" class="status" role="status" aria-live="polite"></p>
           <p class="auth-trust">Pas d’inscription ni de mot de passe : un code à usage unique prouve votre adresse (5 essais par code).</p>
         </form>
         </details>
+        <p id="auth-status" class="status" role="status" aria-live="polite"></p>
         <p class="auth-invite"><a id="invite-lien" class="auth-invite-btn" href="outils.html">Continuer en tant qu’invité</a><small class="muted">Outils publics seulement, aucune donnée de la fédération.</small></p>
+        <p class="auth-invite"><a href="guide.html#connexion">Un problème pour vous connecter ?</a></p>
       </div>
     </section>
 
@@ -70,6 +71,8 @@
         <a class="dash-card" href="documentation.html"><span class="tile-label"><strong>Documentation</strong><span class="desc">Bibliographie, textes administratifs, revues</span></span></a>
         <a class="dash-card" href="inscriptions.html"><span class="tile-label"><strong>Inscriptions</strong><span class="desc">Mineurs, majeurs, camps</span></span></a>
         <a class="dash-card" href="partage.html"><span class="tile-label"><strong>Partage aux assistants</strong><span class="desc">Donner son accès à une personne de confiance</span></span></a>
+        <a class="dash-card" href="outils.html"><span class="tile-label"><strong>Outils</strong><span class="desc">Toutes les applications de la fédération</span></span></a>
+        <a class="dash-card" href="guide.html"><span class="tile-label"><strong>Guide et questions fréquentes</strong><span class="desc">Prendre en main l’intranet, être aidé</span></span></a>
       </div>
     </section>
   </main>

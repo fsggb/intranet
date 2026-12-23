@@ -1,3 +1,4 @@
+import { verifierHumain, MSG_ROBOT } from "./robots.js";
 // ===== Identité et sessions : remplace les actions google / codeDemander / codeVerifier / session / me / logout /
 //       adminList / adminSetRole / adminDelete de l'ancien backend/Code.gs (Apps Script + PropertiesService).
 // Toutes les routes sont sous /auth/* et NE PASSENT PAS par le jeton signé par Apps Script (verifierJeton) : elles
@@ -352,7 +353,7 @@ async function lireFeuilleBrut(env, sub, plage) {
   return j.values || [];
 }
 export async function envoyerMail(env, destinataire, sujet, corps) {
-  const message = ["From: ScoutHub FSGGB <" + env.GMAIL_SENDER + ">", "To: " + destinataire, "Subject: =?utf-8?B?" + btoa(unescape(encodeURIComponent(sujet))) + "?=", "Content-Type: text/plain; charset=utf-8", "", corps].join("\r\n");
+  const message = ["From: Intranet FSGGB <" + env.GMAIL_SENDER + ">", "To: " + destinataire, "Subject: =?utf-8?B?" + btoa(unescape(encodeURIComponent(sujet))) + "?=", "Content-Type: text/plain; charset=utf-8", "", corps].join("\r\n");
   const jeton = await jetonGmail(env);
   const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/" + encodeURIComponent(env.GMAIL_SENDER) + "/messages/send", {
     method: "POST", headers: { authorization: "Bearer " + jeton, "content-type": "application/json" }, body: JSON.stringify({ raw: b64url(enc.encode(message)) })
@@ -360,13 +361,13 @@ export async function envoyerMail(env, destinataire, sujet, corps) {
   if (!res.ok) throw new Erreur("L'envoi a échoué (" + res.status + ").", 502);
 }
 async function envoyerCode(env, email, code) {
-  await envoyerMail(env, email, "Votre code de connexion ScoutHub : " + code,
-    "Votre code de connexion ScoutHub : " + code + "\n\nIl est valable 10 minutes et ne sert qu'une fois.\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
+  await envoyerMail(env, email, "Votre code de connexion à l'intranet FSGGB : " + code,
+    "Votre code de connexion à l'intranet FSGGB : " + code + "\n\nIl est valable 10 minutes et ne sert qu'une fois.\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }
 async function envoyerLienMagique(env, email, token) {
   const lien = (env.SITE_RETOUR || "https://intranet.fsggb.workers.dev/") + "?lien=" + encodeURIComponent(token);
-  await envoyerMail(env, email, "Votre lien de connexion ScoutHub",
-    "Cliquez sur ce lien pour vous connecter à ScoutHub (valable 15 minutes, usage unique) :\n" + lien + "\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
+  await envoyerMail(env, email, "Votre lien de connexion à l'intranet FSGGB",
+    "Cliquez sur ce lien pour vous connecter à l'intranet (valable 15 minutes, usage unique) :\n" + lien + "\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }
 
 // ---------- quota et anti-abus (D1 remplace CacheService + PropertiesService du compteur journalier) ----------
@@ -402,6 +403,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const email = cleanEmail(r.email);
       if (!email) throw new Erreur("Adresse e-mail invalide.");   // n'importe quelle adresse : le code prouve qu'elle appartient à la personne (accès membre ; les droits de chef viennent de la feuille)
       if (await adminGoogleSeul(env, email)) throw new Erreur("Les comptes administrateur se connectent uniquement avec Google.");
+      if (!(await verifierHumain(env, req, r.humain))) throw new Erreur(MSG_ROBOT, 403);
       await purgerCodesExpires(env);
       const existant = await env.DB.prepare("SELECT * FROM login_codes WHERE email = ?1").bind(email).first();
       const maintenant = Date.now();

@@ -23,3 +23,7 @@ Une ligne dans `apps.txt` (type `release`, `trunk`, `excali` ou `static`, voir l
 
 ## Sécurité
 Mots de passe salés et hachés (SHA-256 itéré), jamais en clair. Cinq échecs de connexion bloquent l'adresse dix minutes. Sessions de 30 jours, révoquées à la déconnexion. Jetons Google vérifiés auprès de Google (audience, émetteur, expiration).
+
+## Licence
+
+© FSGGB, tous droits réservés. Le code peut être lu, mais **pas copié, modifié ni réutilisé sans accord écrit** : voir [LICENSE.md](LICENSE.md).

@@ -4,6 +4,7 @@
 import { quiEstCe, envoyerMail, lireFeuille } from "./auth.js";
 import { cleClaude, entetesClaude } from "./chatgdb.js";
 import { chercher } from "./chatgdb-outils.js";
+import { verifierHumain, MSG_ROBOT } from "./robots.js";
 
 const MODELE = "claude-haiku-5-5", MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 8000;
 const IA_NOM = "Claude G.";
@@ -158,6 +159,14 @@ const publicMsg = (m, c = {}) => {
   return { id: m.id, auteur, nom: m.nom, photo, texte: m.texte, t: m.cree, type: m.type || "texte", data };
 };
 
+// Conservation : 12 mois (décision de l'administrateur, 23/12/2026). Efface les messages plus anciens, puis les conversations sans activité depuis 12 mois.
+export async function purgerAide(env, maintenant = Date.now()) {
+  const limite = new Date(maintenant); limite.setMonth(limite.getMonth() - 12);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM aide_msgs WHERE cree < ?").bind(limite.getTime()),
+    env.DB.prepare("DELETE FROM aide_fils WHERE maj < ? AND NOT EXISTS (SELECT 1 FROM aide_msgs WHERE fil = aide_fils.id)").bind(limite.getTime())
+  ]);
+}
 export async function messagerie(req, env, ctx, url, json, erreur) {
   const r = await req.json().catch(() => ({}));
   let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
@@ -205,6 +214,7 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
     const n = (await env.DB.prepare("SELECT COUNT(*) n FROM aide_msgs m JOIN aide_fils f ON f.id = m.fil WHERE f.email = ? AND m.auteur = 'user' AND m.cree > ?").bind(qui.e, t - 3600e3).first()).n;
     if (!admin && n >= MAX_PAR_HEURE) return erreur(429, "Beaucoup de messages en peu de temps : patientez un moment.");
     if (!f) {
+      if (!(await verifierHumain(env, req, r.humain))) return erreur(403, MSG_ROBOT);   // à l'ouverture d'une conversation ; ensuite, la session et la limite horaire suffisent
       f = { id: ID(), email: qui.e, nom: String(qui.n || qui.e).slice(0, 80), interlocuteur: eq.some(x => x.id === choix) ? choix : "claude", statut: "ia", escalade: 0, cree: t, maj: t };
       f.statut = f.interlocuteur === "claude" ? "ia" : "humain";
       await env.DB.prepare("INSERT INTO aide_fils (id, email, nom, interlocuteur, statut, escalade, cree, maj) VALUES (?, ?, ?, ?, ?, 0, ?, ?)").bind(f.id, f.email, f.nom, f.interlocuteur, f.statut, t, t).run();

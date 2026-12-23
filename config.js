@@ -29,6 +29,8 @@ window.SCOUTHUB_INTRANET = "intranet.fsggb.workers.dev";   // en mode GitHub, au
 // Miroir chiffré des feuilles Google (cloudflare/donnees/) : administrateur seul, après confirmation Google.
 window.SCOUTHUB_DONNEES_API = "https://donnees.fsggb.workers.dev";
 window.SCOUTHUB_CHAT_API = "https://scouthub.fsggb.workers.dev";   // ChatGDB sans Apps Script (crédits, paramètres de conversation)
+// Contrôle anti-robot Cloudflare Turnstile : clé PUBLIQUE du widget (vide = contrôle désactivé). Voir docs/anti-robot.md.
+window.SCOUTHUB_TURNSTILE = "";
 // Applications proposées dans le portail : une seule entrée par application, sous son nom d’origine.
 (() => {
 const O = location.hostname === "intranet.fsggb.workers.dev" ? "" : "https://fsggb.github.io/";   // sur l'intranet : mêmes pages, même connexion

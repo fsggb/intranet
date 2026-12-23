@@ -99,6 +99,9 @@
     IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
       me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", adminArbre: "/auth/admin/arbre", adminDroits: "/auth/admin/droits", appCode: "/auth/app/code", appListe: "/auth/app/liste", appRevoquer: "/auth/app/revoquer", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
 
+    // Panne de réseau : à ne JAMAIS confondre avec une session expirée (une coupure de quelques secondes déconnectait la personne).
+    panneReseau: () => Object.assign(new Error(navigator.onLine === false ? "Vous êtes hors ligne : cette action demande le réseau." : "Serveur injoignable."), { reseau: true }),
+
     async call(action, data = {}) {
       if (simule()) {
         if (action === "me") return { ok: true, user: (await Hub.call("profil", { comme: simule() })).user };
@@ -113,7 +116,7 @@
       }
       // ChatGDB sur l'intranet : crédits et paramètres de conversation viennent de Cloudflare, plus d'Apps Script.
       if (!chemin && window.SCOUTHUB_CHAT_API && (action === "credits" || action === "rapide" || action === "outil")) {
-        let rep; try { rep = await fetch(window.SCOUTHUB_CHAT_API + "/chatgdb/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: store.get(), ...data }) }); } catch { throw new Error("Serveur injoignable."); }
+        let rep; try { rep = await fetch(window.SCOUTHUB_CHAT_API + "/chatgdb/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: store.get(), ...data }) }); } catch { throw Hub.panneReseau(); }
         let o; try { o = await rep.json(); } catch { throw new Error("Réponse invalide du serveur."); }
         if (!o.ok) { const m = o.error && o.error.message ? o.error.message : o.error; if (/Session expirée/.test(m || "") && Hub.here() !== "index.html") Hub.toLogin(); throw new Error(m || "Erreur."); }
         return o;
@@ -124,7 +127,7 @@
       try {
         res = await fetch(API + (chemin || ""), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ action, token: store.get(), ...data }) });
-      } catch { throw new Error("Serveur injoignable."); }
+      } catch { throw Hub.panneReseau(); }
       let out; try { out = await res.json(); } catch { throw new Error("Réponse invalide du serveur."); }
       if (!out.ok) {
         const message = out.error && out.error.message ? out.error.message : out.error;
@@ -157,13 +160,25 @@
     // tant que ces pages n'ont que des espaces réservés, mais plus du tout une fois de vraies données posées —
     // toute donnée sensible doit être récupérée par un appel serveur authentifié (comme la liste des comptes de
     // l'administration), jamais écrite dans le HTML statique de la page.
+    // Contrôle anti-robot (Turnstile), invisible la plupart du temps. Renvoie un jeton à usage unique, ou "" si le contrôle n'est pas en service.
+    async jetonHumain() {
+      const cle = window.SCOUTHUB_TURNSTILE; if (!cle) return "";
+      if (!window.turnstile) await new Promise(ok => { const s = Object.assign(document.createElement("script"), { src: "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", async: true, onload: ok, onerror: ok }); document.head.append(s); });
+      if (!window.turnstile) throw new Error("Le contrôle anti-robot n’a pas pu se charger : désactivez votre bloqueur pour ce site et réessayez.");
+      const z = Object.assign(document.createElement("div"), { className: "anti-robot" }); document.body.append(z);
+      try {
+        return await new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error("Le contrôle anti-robot a pris trop de temps : réessayez.")), 60000), fin = f => v => { clearTimeout(t); f(v); };
+          turnstile.render(z, { sitekey: cle, language: "fr", appearance: "interaction-only", callback: fin(ok), "error-callback": fin(() => ko(new Error("Le contrôle anti-robot a échoué : rechargez la page et réessayez."))) }); });
+      } finally { z.remove(); }
+    },
+
     montrerMain() { const m = $("main"); if (m) m.hidden = false; },
 
     // Vérifie la session ; renvoie l'utilisateur ou redirige vers la connexion. N'affiche <main> qu'en cas de succès.
     async requireUser({ admin = false } = {}) {
       if (!store.get()) { Hub.toLogin(); return null; }
       try { Hub.user = (await Hub.call("me")).user; cacheUser(Hub.user); }
-      catch { Hub.toLogin(); return null; }
+      catch (e) { Hub.user = e && e.reseau ? cachedUser() : null; if (!Hub.user) { Hub.toLogin(); return null; } }   // réseau coupé : on garde la session
       if (admin && Hub.user.role !== "admin") { location.replace(ROOT.href + "index.html"); return null; }
       Hub.montrerMain();
       return Hub.user;

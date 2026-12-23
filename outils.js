@@ -193,6 +193,6 @@
     Hub.user = Hub.cachedUser();
     montrer();
     Hub.call("me").then(o => { Hub.user = o.user; Hub.cacheUser(o.user); montrer(); })
-      .catch(() => { store.set(null); Hub.user = null; montrer(); });
+      .catch(e => { if (e && e.reseau) return; store.set(null); Hub.user = null; montrer(); });
   } else montrer();
 })();

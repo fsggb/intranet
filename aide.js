@@ -9,7 +9,7 @@
   const fil = $("aide-fil"), texte = $("aide-texte"), form = $("aide-form"), zoneAdmin = $("aide-admin"), zoneEquipe = $("gc-equipe"), pj = $("gc-pj"), fichier = $("gc-fichier");
   if (!API) { $("gc").hidden = true; return; }
   const post = async (chemin, data) => {
-    const rep = await fetch(API + "/aide/" + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, ...data }) });
+    let rep; try { rep = await fetch(API + "/aide/" + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, ...data }) }); } catch { throw Hub.panneReseau(); }
     const o = await rep.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
   };
   const admin = user.role === "admin";
@@ -128,7 +128,7 @@
     ev.preventDefault(); const t = texte.value.trim(); if (!t && !image) return;
     const bouton = $("aide-envoi"); bouton.disabled = true;
     try {
-      const o = await post("envoyer", { fil: filAdmin || id || undefined, texte: t, image: image || undefined, interlocuteur, contexte }); id = filAdmin || o.fil;
+      const o = await post("envoyer", { fil: filAdmin || id || undefined, texte: t, image: image || undefined, interlocuteur, contexte, humain: id ? undefined : await Hub.jetonHumain() }); id = filAdmin || o.fil;
       texte.value = ""; texte.style.height = ""; image = null; pj.hidden = true; aFrappe = false; await lire(true);
     } catch (e) { alert(e.message); } finally { bouton.disabled = false; texte.focus(); }
   });

@@ -1,3 +1,4 @@
+import { verifierHumain, MSG_ROBOT } from "./robots.js";
 // ===== Identité et sessions : remplace les actions google / codeDemander / codeVerifier / session / me / logout /
 //       adminList / adminSetRole / adminDelete de l'ancien backend/Code.gs (Apps Script + PropertiesService).
 // Toutes les routes sont sous /auth/* et NE PASSENT PAS par le jeton signé par Apps Script (verifierJeton) : elles
@@ -402,6 +403,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const email = cleanEmail(r.email);
       if (!email) throw new Erreur("Adresse e-mail invalide.");   // n'importe quelle adresse : le code prouve qu'elle appartient à la personne (accès membre ; les droits de chef viennent de la feuille)
       if (await adminGoogleSeul(env, email)) throw new Erreur("Les comptes administrateur se connectent uniquement avec Google.");
+      if (!(await verifierHumain(env, req, r.humain))) throw new Erreur(MSG_ROBOT, 403);
       await purgerCodesExpires(env);
       const existant = await env.DB.prepare("SELECT * FROM login_codes WHERE email = ?1").bind(email).first();
       const maintenant = Date.now();

@@ -18,7 +18,7 @@
     const email = $("email").value.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return say($("auth-status"), "Saisissez une adresse e-mail valide.", true);
     $("auth-submit").disabled = true; say($("auth-status"), "Envoi du code…");
-    try { await Hub.call("codeDemander", { email }); sentTo = email; $("sent-to").textContent = email; $("code").value = ""; step(2); cooldown(45); }
+    try { await Hub.call("codeDemander", { email, humain: await Hub.jetonHumain() }); sentTo = email; $("sent-to").textContent = email; $("code").value = ""; step(2); cooldown(45); }
     catch (e) { say($("auth-status"), e.message, true); }
     finally { $("auth-submit").disabled = false; }
   }
@@ -123,6 +123,6 @@
     if (Hub.user) showHome(); // sinon : on attend la vérification de la session (showAuth déjà affiché ci-dessous)
     else showAuth();
     Hub.call("me").then(o => { Hub.user = o.user; Hub.cacheUser(o.user); enter(); })
-      .catch(() => { store.set(null); Hub.user = null; showAuth(); });
+      .catch(e => { if (e && e.reseau && Hub.user) return; if (!(e && e.reseau)) store.set(null); Hub.user = null; showAuth(); });
   } else showAuth();
 })();

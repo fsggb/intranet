@@ -26,7 +26,7 @@ const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "common.js", "ap
   "outils.html", "outils.js", "outils-edition.js", "portail.js", "entrees.js",
   // guide et questions fréquentes : aide aussi la personne qui n'arrive pas à se connecter (aucune donnée, aucune adresse interne)
   "guide.html", "guide.js"]);
-const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(LEGACY|GOOGLE_CLIENT_ID|API|AUTH_API|INTRANET)\s*=/;
+const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(LEGACY|GOOGLE_CLIENT_ID|API|AUTH_API|INTRANET|TURNSTILE)\s*=/;
 const enc = new TextEncoder();
 const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const extOf = p => { const i = p.lastIndexOf("."); return i < 0 ? "" : p.slice(i); };

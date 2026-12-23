@@ -9,6 +9,7 @@
 //   /fiches/*                        fiches.js            Brouillons de connaissances (ChatGDB → GitHub → admin)
 //   /ign/*, /scan25/*                cartes.js            Relais des tuiles IGN (ScoutMap)
 //   /lien                            liens.js             Liens courts Google Maps
+//   /avions                          avions.js            Avions en vol autour d'un lieu (ScoutMap)
 //   /direct/*                        partage.js           Partage en direct de ScoutMap (Durable Object)
 //   (cron, */15 min)                 synchro.js           Relance la synchronisation des applications (GitHub Actions)
 //
@@ -19,6 +20,7 @@ import { verifierJeton, famille, ADMIN_SEUL, PRIX_FAMILLE, MAX_JETONS, dernieres
 import { fiches } from "./fiches.js";
 import { tuileIgn } from "./cartes.js";
 import { lienCourt } from "./liens.js";
+import { avions } from "./avions.js";
 import { direct, Partage } from "./partage.js";
 import { lancerSynchro } from "./synchro.js";
 import { chatgdbConfig } from "./chatgdb-config.js";
@@ -42,6 +44,7 @@ const gestionnaire = {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: entetes });
     if (req.method === "GET" && url.pathname.startsWith("/direct/")) return direct(req, env, url);
     if (req.method === "GET" && url.pathname === "/lien") return lienCourt(req, env, url);
+    if (req.method === "GET" && url.pathname === "/avions") return avions(req, env, ctx, url);
     if (req.method === "GET" && (url.pathname.startsWith("/ign/") || url.pathname.startsWith("/scan25/"))) return tuileIgn(req, env, ctx, url);
     const json = (status, o) => new Response(JSON.stringify(o), { status, headers: { ...entetes, "content-type": "application/json", "cache-control": "no-store" } });
     const erreur = (status, message) => json(status, { type: "error", error: { message } });

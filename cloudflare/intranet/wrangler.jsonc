@@ -8,6 +8,8 @@
   // Un Worker par outil : AUTH = identité ; CHATGDB = outil ChatGDB (dépôt ChatGDB, workflow cloudflare.yml)
   "services": [{ "binding": "AUTH", "service": "auth" }, { "binding": "CHATGDB", "service": "chatgdb" },
     { "binding": "APPLICATIONS", "service": "applications" }],
+  // Même base que « auth » : sert ici seulement à garder les vignettes des photos du Drive (table « vignettes »)
+  "d1_databases": [{ "binding": "DB", "database_name": "scouthub", "database_id": "1fbba344-d555-438e-b948-7bffefe30e5b" }],
   // Compte de service Google (lecture seule du dossier d'images Drive)
   "secrets_store_secrets": [{ "binding": "GMAIL_SA_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "GMAIL_SA_KEY" }],
   "vars": {

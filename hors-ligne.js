@@ -8,7 +8,7 @@
   const RACINE = new URL(".", document.currentScript.src), PORTAIL = "scouthub-portail-v1", APP = "scouthub-app-";
   const PAGES = ["index", "outils", "documentation", "inscriptions", "registre", "rubrique", "document", "aide", "guide", "compte", "partage"].map(p => p + ".html");
   const APPS = ["Word", "Excel", "PowerPoint", "PDF", "Photoshop", "Premiere", "Illustrator", "InDesign", "Lightroom", "Figma", "SubstancePainter", "AfterEffects", "ProTools"];
-  const LISIBLES = new Set(["outils", "portailLire", "entrees", "menu", "rubrique", "textes", "assistants"]);
+  const LISIBLES = new Set(["outils", "entrees", "menu", "rubrique", "textes", "assistants"]);
   const moi = () => (Hub.cachedUser() || {}).email || "", simule = () => !!Hub.simule();
   const reglages = () => { try { return JSON.parse(localStorage.getItem(REGLAGES) || "{}"); } catch { return {}; } };
   const regler = o => { try { localStorage.setItem(REGLAGES, JSON.stringify({ ...reglages(), ...o })); } catch {} };
@@ -139,14 +139,14 @@
     await Promise.all([...refs].map(prendre));
     // Lectures : Hub.call les range lui-même dans le coffre
     const essai = (a, d) => Hub.call(a, d).catch(() => null);
-    const [outils, , , , ...menus] = await Promise.all([essai("outils"), essai("portailLire"), essai("textes"), essai("entrees", { section: "outils" }), ...["Accueil", "Documentation", "Inscriptions"].map(menu => essai("menu", { menu }))]);
+    const [outils, , , ...menus] = await Promise.all([essai("outils"), essai("textes"), essai("entrees", { section: "outils" }), ...["Accueil", "Documentation", "Inscriptions"].map(menu => essai("menu", { menu }))]);
     await essai("entrees", { section: "documentation" });
     const doc = menus[1];
     for (const r of (doc && doc.rubriques || [])) if (r.dyn) await essai("rubrique", { rubrique: r.nom });
     (outils && outils.outils || []).forEach(o => images.add(/^assets\//.test(o.image) ? o.image : Hub.urlImage(o.image)));
     menus.forEach(m => (m && m.rubriques || []).forEach(r => images.add(Hub.urlImage(r.image))));
     const ci = await caches.open("scouthub-images-v1");
-    await Promise.all([...images].filter(Boolean).map(async i => { try { const u = new URL(i, RACINE); if (u.origin !== location.origin || await ci.match(u.origin + u.pathname)) return; const r = await fetch(u.href); if (r.ok && !r.redirected) await ci.put(u.origin + u.pathname, r); } catch {} }));
+    await Promise.all([...images].filter(Boolean).map(async i => { try { const u = new URL(i, RACINE); if (u.origin !== location.origin || await ci.match(u.origin + u.pathname)) return; const r = await fetch(new URL(Hub.tailleImage(i), RACINE).href); if (r.ok && !r.redirected) await ci.put(u.origin + u.pathname, r); } catch {} }));
     regler({ tPortail: Date.now() });
   }
 

@@ -11,7 +11,7 @@
   function tile(a) {
     const link = document.createElement("a"); link.dataset.app = a.id;
     if (adminReel()) { link.draggable = true; link.setAttribute("aria-roledescription", "outil déplaçable"); }
-    link.className = "app-tile" + (a.featured ? " featured" : "") + (a.masque ? " is-hidden" : "") + (a.admin && Portail.isAdmin ? " is-admin" : ""); link.href = Portail.safeUrl(a.url) ? a.url : "#";
+    link.className = "app-tile" + (a.featured ? " featured" : "") + (a.masque ? " is-hidden" : ""); link.href = Portail.safeUrl(a.url) ? a.url : "#";
     if (!a.local) { link.target = "_blank"; link.rel = "noopener"; }
     // La boutique : la personne connectée à ScoutHub y arrive connectée (code à usage unique, jamais la session).
     let hote = ""; try { hote = new URL(a.url, location.href).host; } catch {}
@@ -37,19 +37,18 @@
       b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); OutilsEdition.modifier(a, renderApps); };
       link.append(b);
     }
-    // Outil avec une image du Drive : tuile en GRAND, comme les boutons de Documentation et d'Inscriptions.
-    const grand = typeof a.icone === "string" && (a.icone.startsWith("/img/") || a.icone.startsWith("images/") || a.icone.startsWith("assets/images/"));
+    // Outil avec une photo (Drive ou assets/images) : tuile en GRAND, comme les boutons de Documentation et d'Inscriptions.
+    const grand = Hub.estPhoto(a.icone);
     if (grand) {
       link.classList.add("grand");
-      const im = new Image(); im.onload = () => { link.style.backgroundImage = "linear-gradient(180deg, rgba(0,7,97,.04) 35%, rgba(0,7,97,.78)), url(\"" + a.icone + "\")"; link.classList.add("avec-image"); }; im.src = a.icone;
       const lib = document.createElement("span"); lib.className = "tile-label";
       lib.append(Object.assign(document.createElement("strong"), { textContent: a.nom }), Object.assign(document.createElement("small"), { textContent: a.desc }));
-      link.append(lib);
+      link.append(lib); Hub.photo(link, a.icone);
     }
     let badge; const icon = Portail.safeIcon(a.icone) && !grand ? a.icone : "assets/fsggb.png";
     if (!grand) {
       if (a.crop) { badge = document.createElement("span"); badge.className = "app-badge crop"; badge.style.backgroundImage = `url("${icon}")`; }
-      else { badge = document.createElement("img"); badge.className = "app-badge"; badge.alt = ""; badge.decoding = "async"; badge.loading = "eager"; badge.src = icon; badge.onerror = () => { if (icon !== "assets/fsggb.png") badge.src = "assets/fsggb.png"; }; }
+      else { badge = Object.assign(document.createElement("img"), { className: "app-badge", alt: "", width: 46, height: 46, decoding: "async", src: icon }); badge.onerror = () => { badge.onerror = null; badge.src = "assets/fsggb.png"; }; }
     }
     // Vignette (colonne K de la feuille) : « fsspx », « fede » ou le chemin d'une image (assets/badges/…, Images/… du Drive).
     const vig = a.vignette && !/^(fede|fsspx)$/i.test(a.vignette) ? (Hub.urlImage(a.vignette) || (/^assets\/[\w.\/\-]{1,80}$/.test(a.vignette) ? a.vignette : "")) : "";
@@ -60,7 +59,9 @@
     const small = Object.assign(document.createElement("small"), { textContent: a.desc });
     text.append(strong, small); if (!grand) link.append(badge, text);
     if (a.desc) link.title = a.nom + " : " + a.desc;   // la description n'apparaît qu'au survol (infobulle)
-    if (Portail.isAdmin && (a.admin || a.masque || a.protege || a.role)) link.append(Object.assign(document.createElement("em"), { className: "hidden-flag", textContent: a.admin ? "Administrateur" : a.masque ? "Masquée pour les autres" : a.role ? "Réservée : " + (Hub.ROLE_LABELS[a.role] || a.role) + " et plus" : "Réservée aux @fsggb.fr" }));
+    // Repère pour l'administrateur : qui voit cet outil, d'après la colonne « Visibilité » de la feuille (rien si c'est tout le monde).
+    const repere = !Portail.isAdmin ? "" : a.horsFeuille ? "Hors de la feuille : vous seul le voyez" : a.masque ? "Masqué pour les autres" : !a.visibilite ? "Visibilité vide : vous seul le voyez" : /(^|[,;])\s*(all|public)\s*($|[,;])/i.test(a.visibilite) ? "" : /^admin$/i.test(a.visibilite) ? "Administrateur" : "Réservé : " + a.visibilite;
+    if (repere) link.append(Object.assign(document.createElement("em"), { className: "hidden-flag", textContent: repere, title: repere }));
     if (Hub.user) {
       const perso = masquePerso(a.id), hide = document.createElement("button");
       hide.type = "button"; hide.className = "app-hide" + (perso ? " ferme" : "");
@@ -130,7 +131,7 @@
     const q = plat(recherche.trim()), box = $("apps"); box.textContent = "";
     const m = Portail.current(), shown = [], editable = adminReel(), rangees = [];
     m.sections.forEach(s => {
-      const items = m.apps.filter(a => a.section === s.id && !(a.nom === "ChatGDB" && Hub.user && Hub.tabs(Hub.user).some(t => t[0] === "chatgdb")) && (!a.admin || Portail.isAdmin) && (!a.masque || Portail.isAdmin) && (!a.protege || Portail.isAdmin || Hub.estFederation(Hub.user)) && (!a.role || Portail.isAdmin || Hub.can(Hub.user, a.role)) && (!masquePerso(a.id) || Portail.isAdmin || voirMasquees) && (!q || plat(a.nom + " " + a.desc + " " + s.titre).includes(q)));
+      const items = m.apps.filter(a => a.section === s.id && (!a.masque || Portail.isAdmin) && (!masquePerso(a.id) || Portail.isAdmin || voirMasquees) && (!q || plat(a.nom + " " + a.desc + " " + s.titre).includes(q)));
       if (!items.length) return;   // une section vide disparaît (l'administrateur la recrée avec « + Section »)
       shown.push(...items);
       const section = document.createElement("section"); section.className = "app-group"; section.dataset.sec = s.id;
@@ -175,24 +176,29 @@
     if (recherche) Hub.setSearchValue(recherche);
     $("guest-note").hidden = !!Hub.user;
     if (adminReel() && window.OutilsEdition) OutilsEdition.installer($("apps"), renderApps);   // glisser-déposer direct, sans bouton « Organiser »
-    // Première visite (pas encore de mise en page en cache) : on attend la vraie mise en page du serveur avant de peindre,
-    // pour éviter que les icônes ou l'organisation des sections changent juste après l'affichage (sinon il faut recharger pour que ça se stabilise).
-    // Un seul affichage, stable : on attend la vraie disposition (au plus 1,5 s) avant de montrer la grille, puis elle apparaît d'un coup.
-    const box = $("apps"); box.classList.add("en-attente");
-    let signature = "";
-    const reveler = () => { appliquerDefauts(); renderApps(); signature = JSON.stringify(Portail.current()); box.classList.remove("en-attente"); };
-    const delai = new Promise(r => setTimeout(r, 1500));
-    const lecture = Portail.refresh(() => {});
-    await Promise.race([lecture, delai]); reveler();
-    // Si la disposition du serveur est arrivée après le délai, on la dessine dès qu'elle est là (une seule fois, sans clignotement).
-    lecture.then(() => { if (JSON.stringify(Portail.current()) !== signature) { appliquerDefauts(); renderApps(); signature = JSON.stringify(Portail.current()); } });
-    Portail.refresh(renderApps);
+    // Dernière vue de la feuille déjà sur l'appareil : affichée tout de suite. Sinon, des emplacements neutres jusqu'à la réponse. Puis un seul
+    // nouvel affichage, et seulement si la feuille a changé.
+    if (Portail.connu()) { appliquerDefauts(); renderApps(); } else squelette();
+    let dessine = false; const redessiner = () => { dessine = true; appliquerDefauts(); renderApps(); };
+    await Portail.refresh(redessiner);
+    if (dessine) return;
+    if (Portail.connu()) { if ($("apps").querySelector(".squelette")) redessiner(); return; }
+    const box = $("apps"); box.textContent = "";
+    const p = Object.assign(document.createElement("p"), { className: "muted", textContent: "La liste des outils ne peut pas s’afficher pour l’instant (" + Portail.erreur + ") " });
+    p.setAttribute("role", "alert"); p.append(Object.assign(document.createElement("button"), { type: "button", className: "ghost small", textContent: "Réessayer", onclick: montrer })); box.append(p);
+  }
+  // Emplacements d'attente (aucun nom, aucune image) : même gabarit que les vraies tuiles, pour que rien ne saute à l'arrivée.
+  function squelette() {
+    const box = $("apps"); box.textContent = ""; $("none").hidden = true;
+    const g = document.createElement("div"); g.className = "grid-apps squelette"; g.setAttribute("role", "status"); g.setAttribute("aria-label", "Chargement des outils…");
+    for (let i = 0; i < 8; i++) g.append(Object.assign(document.createElement("div"), { className: "tuile-attente" }));
+    box.append(g);
   }
 
   if (store.get() && window.SCOUTHUB_API) {
     Hub.user = Hub.cachedUser();
     montrer();
-    Hub.call("me").then(o => { Hub.user = o.user; Hub.cacheUser(o.user); montrer(); })
-      .catch(e => { if (e && e.reseau) return; store.set(null); Hub.user = null; montrer(); });
+    Hub.call("me").then(o => { const avant = JSON.stringify(Hub.user); Hub.user = o.user; Hub.cacheUser(o.user); if (JSON.stringify(o.user) !== avant) montrer(); })
+      .catch(e => { if (e && e.reseau) return; store.set(null); Hub.user = null; Portail.model = null; montrer(); });
   } else montrer();
 })();

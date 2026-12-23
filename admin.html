@@ -91,34 +91,12 @@
       </section>
     </div>
 
-    <dialog id="dlg-app">
-      <form method="dialog" id="app-form">
-        <h2 id="app-dlg-title">Application</h2>
-        <label for="ap-nom">Nom affiché</label><input id="ap-nom" maxlength="40" required>
-        <label for="ap-desc">Description</label><input id="ap-desc" maxlength="140">
-        <label for="ap-url">Adresse (https://… ou dossier relatif du portail)</label><input id="ap-url" maxlength="300" required>
-        <label for="ap-sec">Section</label><select id="ap-sec"></select>
-        <label>Logo</label>
-        <div class="ap-logo"><img id="ap-img" alt="" width="56" height="56"><div><input id="ap-file" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint left">Image carrée de préférence ; elle est réduite à 128 px.</p><button type="button" class="ghost small" id="ap-orig">Logo d’origine</button></div></div>
-        <label class="chk"><input id="ap-crop" type="checkbox"> Remplir tout le cadre (recadrer le logo)</label>
-        <label class="chk"><input id="ap-feat" type="checkbox"> Mettre en avant (contour doré)</label>
-        <label class="chk"><input id="ap-new" type="checkbox"> Ouvrir dans un nouvel onglet</label>
-        <label class="chk"><input id="ap-prot" type="checkbox"> Protégée : visible seulement des comptes connectés @fsggb.fr (les autres ne savent pas qu’elle existe)</label>
-        <label for="ap-role">Réservée à partir du rôle</label><select id="ap-role"></select>
-        <p class="hint left">En plus de « Protégée » : seules les personnes ayant au moins ce rôle (ou davantage) la voient. Laissez « Personne en particulier » pour ne pas limiter par rôle.</p>
-        <label class="chk"><input id="ap-mask" type="checkbox"> Masquer à tout le monde sauf à moi</label>
-        <p id="ap-status" class="status" role="status"></p>
-        <div class="dlg-actions"><button class="text-danger" type="button" id="ap-del" hidden>Supprimer ce lien</button><button class="ghost" type="button" data-close>Annuler</button><button class="primary" type="submit">Valider</button></div>
-      </form>
-    </dialog>
-
   </main>
   <script src="config.js"></script>
   <script src="common.js"></script>
   <script src="hors-ligne.js"></script>
   <script src="portail.js"></script>
   <script src="admin.js"></script>
-  <script src="admin-portail.js"></script>
   <script src="admin-donnees.js"></script>
   <!-- ChatGDB se publie seul depuis le changement « liens directs » (#17) : adresse absolue, sinon 404 ici. -->
   <script src="/ChatGDB/panneau.js" data-contexte="administration"></script>

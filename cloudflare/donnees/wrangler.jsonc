@@ -17,6 +17,7 @@
     "EXPORT_DOSSIER": "1JrheCJsVbiC_a0OYae4reJ4w9wBqdqzT",   // dossier Drive (partagé avec le compte de service) où sont déposés les exports
     "CLASSEUR_ID": "1a5kRDIxKSzTQe41KtVgSlgzVB6oj9aPEYYxvy7Z7Qxs",
     "CLE_ACTIVE": "1",
+    "GMAIL_SENDER": "service-informatique@fsggb.fr",   // expéditeur et destinataire des alertes de lecture inhabituelle
     "SELF_ORIGIN": "https://intranet.fsggb.workers.dev",
     "ORIGINES": "https://intranet.fsggb.workers.dev,https://fsggb.github.io"
   }

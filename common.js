@@ -6,7 +6,7 @@
   const TOKEN_KEY = "scouthub.token";
   const store = {
     get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
-    set: v => { try { v ? localStorage.setItem(TOKEN_KEY, v) : (localStorage.removeItem(TOKEN_KEY), localStorage.removeItem("scouthub.user"), localStorage.removeItem("scouthub.portail.vue"), localStorage.removeItem("scouthub.outils"), localStorage.removeItem("scouthub.accueil")); } catch {} }
+    set: v => { try { v ? (localStorage.setItem(TOKEN_KEY, v), lierAppareil()) : (localStorage.removeItem(TOKEN_KEY), localStorage.removeItem("scouthub.user"), localStorage.removeItem("scouthub.portail.vue"), localStorage.removeItem("scouthub.outils"), localStorage.removeItem("scouthub.accueil"), localStorage.removeItem("scouthub.lie")); } catch {} }
   };
   // Racine du portail (adresse de ce script), pour que les pages dans des sous-dossiers (ChatGDB) retrouvent index.html.
   const ROOT = new URL(".", document.currentScript.src);
@@ -39,7 +39,57 @@
   const masquePerso = id => mesMasquees().includes(id);
   const toggleMasquePerso = id => { const l = mesMasquees(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); try { localStorage.setItem(PERSO_KEY, JSON.stringify(l)); } catch {} };
 
+  // ---------- appareil lié (voir docs/protection-des-donnees.md) ----------
+  // Paire de clés fabriquée sur cet appareil ; la partie privée ne peut être ni lue ni copiée, même par un script. Les demandes sensibles
+  // sont signées : un jeton de session volé ne donne accès ni aux inscriptions, ni aux comptes. Même calcul dans cloudflare/src/protection.js.
+  const LIE = "scouthub.lie", b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const SIGNEES = /^\/auth\/(admin\/|assistants(\/|$)|cellule$|ligne\/|entree\/|outil\/|outils\/disposer$|textes\/ecrire$|journal$|habilites$|sessions\/)/;
+  let cleEnCours = null, liaison = null, decalage = 0;
+  const cleAppareil = () => cleEnCours || (cleEnCours = (async () => {
+    const attendre = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    const ouvrir = indexedDB.open("scouthub-appareil", 1); ouvrir.onupgradeneeded = () => ouvrir.result.createObjectStore("cles");
+    const b = await attendre(ouvrir), lire = () => attendre(b.transaction("cles").objectStore("cles").get("k"));
+    let k = await lire();
+    if (!k) {
+      const n = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+      try { await attendre(b.transaction("cles", "readwrite").objectStore("cles").add(n, "k")); } catch { /* un autre onglet vient de la créer */ }
+      k = await lire();
+    }
+    b.close(); return k;
+  })().catch(e => { cleEnCours = null; throw e; }));
+  // Confie la partie publique au serveur, une fois par session (le marqueur ne contient que la fin du jeton).
+  function lierAppareil() {
+    const t = store.get(); if (!t || !window.SCOUTHUB_AUTH_API || !window.indexedDB || !window.crypto || !crypto.subtle) return Promise.resolve();
+    const marque = t.slice(-10); try { if (localStorage.getItem(LIE) === marque) return Promise.resolve(); } catch {}
+    if (liaison && liaison.t === t) return liaison.p;
+    const p = (async () => {
+      const { x, y } = await crypto.subtle.exportKey("jwk", (await cleAppareil()).publicKey);
+      const r = await fetch(window.SCOUTHUB_AUTH_API + "/auth/cle/lier", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: t, cle: { x, y } }) });
+      if ((await r.json()).ok) { try { localStorage.setItem(LIE, marque); } catch {} } else liaison = null;
+    })().catch(() => { liaison = null; });
+    liaison = { t, p }; return p;
+  }
+  async function signer(chemin, data) {
+    const corps = JSON.stringify(data);
+    try {
+      await lierAppareil();
+      const t = Date.now() + decalage, s = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, (await cleAppareil()).privateKey, new TextEncoder().encode(t + "\n" + chemin + "\n" + corps));
+      return corps.slice(0, -1) + "," + JSON.stringify({ preuve: { t, s: b64u(s) } }).slice(1);
+    } catch { return corps; }   // navigateur sans coffre de clés : le serveur décide
+  }
+  // Envoi signé. Horloge de l'appareil décalée : le serveur donne l'heure juste, un second essai suffit.
+  async function envoyerSigne(base, chemin, data, type) {
+    const envoi = async () => fetch(base + chemin, { method: "POST", headers: { "Content-Type": type || "application/json" }, body: await signer(chemin, data), cache: "no-store" });
+    const r = await envoi(); if (r.status !== 403) return r;
+    const o = await r.clone().json().catch(() => null), code = o && o.error && o.error.code;
+    if (code === "heure") { decalage = +o.error.heure - Date.now(); return envoi(); }
+    if (code === "appareil") { try { localStorage.removeItem(LIE); } catch {} }
+    return r;
+  }
+
   const Hub = window.Hub = {
+    // Serveur des inscriptions : toujours par ici (demande signée, simulation comprise si « comme » est donné).
+    demanderDonnees: (chemin, corps) => envoyerSigne(window.SCOUTHUB_DONNEES_API, chemin, { token: store.get(), ...corps }),
     $, say, store, user: null, root: ROOT.href, ROLE_LABELS, ROLE_ORDER, ACCES_LABELS,
     // Vrai si l'utilisateur a au moins le rôle demandé (« parent » n'est pas au-dessus de « membre » : voir ChatGDB/docs/projet-chatgdb.md).
     can: (user, min) => !min || min === "public" || (!!user && ROLE_ORDER.indexOf(normRole(user.role)) >= ROLE_ORDER.indexOf(normRole(min))), cachedUser, cacheUser, normRole,
@@ -128,7 +178,7 @@
     // (cloudflare/src/auth.js), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
     // reste (portail, ChatGDB, boutique…) continue d'appeler Apps Script via SCOUTHUB_API, inchangé ci-dessous.
     IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
-      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", adminArbre: "/auth/admin/arbre", adminDroits: "/auth/admin/droits", appCode: "/auth/app/code", appListe: "/auth/app/liste", appRevoquer: "/auth/app/revoquer", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
+      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", adminArbre: "/auth/admin/arbre", adminDroits: "/auth/admin/droits", appCode: "/auth/app/code", appListe: "/auth/app/liste", appRevoquer: "/auth/app/revoquer", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete", adminDeconnecter: "/auth/admin/deconnecter", sessionsFermer: "/auth/sessions/fermer" },
 
     // Panne de réseau : à ne JAMAIS confondre avec une session expirée (une coupure de quelques secondes déconnectait la personne).
     panneReseau: () => Object.assign(new Error(navigator.onLine === false ? "Vous êtes hors ligne : cette action demande le réseau." : "Serveur injoignable."), { reseau: true }),
@@ -158,7 +208,8 @@
       if (!API) throw new Error(chemin ? "La nouvelle connexion n’est pas encore configurée." : "Le serveur de l’intranet n’est pas encore configuré.");
       let res;
       try {
-        res = await fetch(API + (chemin || ""), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        if (chemin && SIGNEES.test(chemin)) res = await envoyerSigne(API, chemin, { action, token: store.get(), ...data }, "text/plain;charset=utf-8");
+        else res = await fetch(API + (chemin || ""), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ action, token: store.get(), ...data }) });
       } catch { throw Hub.panneReseau(); }
       let out; try { out = await res.json(); } catch { throw new Error("Réponse invalide du serveur."); }
@@ -594,6 +645,8 @@
   };
   try { window.matchMedia("(min-width:880px)").addEventListener("change", () => Hub.placerRecherche()); } catch {}
   // Liste des outils (feuille) pas encore sur l'appareil : lue une fois, pour que les menus et ChatGDB la connaissent même sans passer par la page Outils.
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".rg-lat-bascule"); if (b) b.setAttribute("aria-expanded", String(b.closest(".rg-lateral").classList.toggle("ouvert"))); });   // filtres repliables sur téléphone
+  if (store.get()) setTimeout(lierAppareil, 800);
   try { if (store.get() && window.SCOUTHUB_AUTH_API && !simule() && !localStorage.getItem("scouthub.outils")) setTimeout(() => { if (!localStorage.getItem("scouthub.outils")) Hub.call("outils").catch(() => {}); }, 1500); } catch {}
 
   // ===== Textes modifiables (administrateur) : double-clic sur n'importe quel texte de l'interface =====

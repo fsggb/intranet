@@ -6,7 +6,8 @@
 //    chef d'unité : son unité ; autres : rien). La portée vient du Worker « auth » (/auth/portee, d'après l'adresse de
 //    connexion) et filtre la requête SQL AVANT tout déchiffrement. Plafond horaire, journal de chaque lecture.
 //  - Un administrateur peut simuler une autre adresse (« comme ») : portée calculée comme pour la vraie personne, journalisée.
-import { jetonGoogle } from "../src/auth.js";
+import { envoyerMail, jetonGoogle } from "../src/auth.js";
+import { refusPreuve, separerPreuve } from "../src/protection.js";
 import { cors } from "../src/commun.js";
 import { FEUILLES } from "./feuilles.js";
 
@@ -15,7 +16,8 @@ const VERS_B64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000)
 const DE_B64 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 // PLAFOND_HEURE : lignes SERVIES (envoyées au navigateur) par personne et par heure : c'est la limite contre l'aspiration des données.
 // Une recherche déchiffre jusqu'à SCAN_MAX lignes sur le serveur mais n'en renvoie que les correspondances : seules celles-ci comptent.
-const PAGE = 100, PLAFOND_HEURE = 20000, SCAN_MAX = 1500, CACHE_REPLI_S = 300;
+// Un chef lit son groupe ou son unité (quelques centaines de lignes) : son plafond est bien plus bas que celui d'un administrateur.
+const PAGE = 100, PLAFOND_HEURE = 20000, PLAFOND_CHEF = 6000, ALERTE_LIGNES = 3000, ALERTE_REFUS = 10, SCAN_MAX = 1500, CACHE_REPLI_S = 300;
 
 // ---------- chiffrement ----------
 const clesMemo = new Map();
@@ -142,8 +144,8 @@ async function toutSynchroniser(env) {   // une feuille qui échoue n'empêche p
 }
 
 // ---------- portée de la personne (Worker auth) ----------
-async function portee(env, token, comme) {
-  const r = await env.AUTH.fetch("https://auth.interne/auth/portee", { method: "POST", headers: { "content-type": "application/json", Origin: env.SELF_ORIGIN }, body: JSON.stringify({ token, comme: comme || undefined }) });
+async function portee(env, token, comme, controle) {
+  const r = await env.AUTH.fetch("https://auth.interne/auth/portee", { method: "POST", headers: { "content-type": "application/json", Origin: env.SELF_ORIGIN }, body: JSON.stringify({ token, comme: comme || undefined, controle }) });
   const o = await r.json().catch(() => null);
   return o && o.ok ? o : null;
 }
@@ -157,6 +159,23 @@ function portee_sql(p) {
 const cle = v => (typeof v === "string" && /^[a-z0-9-]{1,120}$/.test(v)) ? v : "";
 // Journal d'accès. Si la base refuse l'écriture (quota, panne), la trace est écrite dans les journaux du Worker (observabilité) :
 // la piste d'audit n'est jamais perdue, et une panne du journal n'empêche pas la lecture des personnes autorisées.
+// Surveillance : prévient le service informatique par e-mail (une fois par jour et par personne) quand une lecture sort de l'ordinaire.
+// Le message dit qui, quand et combien ; jamais le contenu des fiches.
+async function surveiller(env, email, motif) {
+  try {
+    const depuis = Date.now() - 3600000;
+    if (!motif) {
+      const v = await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN action IN ('lire','simule') THEN n END), 0) AS lignes, COALESCE(SUM(action = 'refus'), 0) AS refus FROM journal WHERE email = ?1 AND ts > ?2").bind(email, depuis).first();
+      if (v.lignes >= ALERTE_LIGNES) motif = v.lignes + " fiches lues en une heure"; else if (v.refus >= ALERTE_REFUS) motif = v.refus + " demandes refusées en une heure"; else return;
+    }
+    const sorte = motif.replace(/^\d+ /, "").slice(0, 60);
+    if (await env.DB.prepare("SELECT 1 AS x FROM journal WHERE email = ?1 AND action = 'alerte' AND feuille = ?2 AND ts > ?3").bind(email, sorte, Date.now() - 864e5).first()) return;
+    await journaliser(env, email, "alerte", sorte, 0);
+    if (env.GMAIL_SENDER) await envoyerMail(env, env.ALERTES || env.GMAIL_SENDER, "Intranet : lecture inhabituelle des inscriptions",
+      "Compte : " + email + "\nConstat : " + motif + "\nHeure : " + new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) +
+      "\n\nSi ce n'est pas normal : Administration > Accès > la personne > « Fermer ses sessions », puis retirez son adresse de la feuille.\nLe détail des lectures est dans Administration > Données.");
+  } catch (e) { console.warn("ALERTE " + String(e && e.message || e).slice(0, 120)); }
+}
 const journaliser = async (env, email, action, feuille, n, comme) => {
   try { await env.DB.prepare("INSERT INTO journal (ts, email, action, feuille, n, comme) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(Date.now(), email, action, feuille || "", n || 0, comme || "").run(); }
   catch (e) { console.warn("AUDIT " + JSON.stringify({ ts: Date.now(), email, action, feuille: feuille || "", n: n || 0, comme: comme || "", base: String(e && e.message || e).slice(0, 80) })); }
@@ -222,8 +241,9 @@ const gestionnaire = {
   async fetch(req, env, ctx) {
     // Filet : une exception non prévue renvoie une réponse JSON avec les en-têtes CORS (sinon le navigateur affiche « serveur injoignable »).
     try { return await gestionnaire.traiter(req, env, ctx); } catch (e) {
+      console.error("ERREUR " + new URL(req.url).pathname + " " + String(e && e.stack || e).slice(0, 600));
       const o = req.headers.get("Origin") || "";
-      return new Response(JSON.stringify({ type: "error", ok: false, error: { message: "Erreur du serveur : " + String(e && e.message || e).slice(0, 200) } }), { status: 500, headers: { ...cors(env, o), "content-type": "application/json", "cache-control": "no-store" } });
+      return new Response(JSON.stringify({ type: "error", ok: false, error: { message: "Erreur du serveur : réessayez dans un instant." } }), { status: 500, headers: { ...cors(env, o), "content-type": "application/json", "cache-control": "no-store" } });
     }
   },
   async traiter(req, env, ctx) {
@@ -236,7 +256,13 @@ const gestionnaire = {
     const r = await req.json().catch(() => ({}));
     if (typeof r.token !== "string" || !r.token) return erreur(401, "Session expirée : reconnectez-vous.");
     const comme = typeof r.comme === "string" && r.comme.trim() ? r.comme.trim().toLowerCase() : "";
-    let p = await portee(env, r.token, comme);
+    // La demande est signée par la clé de l'appareil (src/protection.js) : un jeton copié ailleurs ne donne accès à aucune donnée.
+    const { preuve, corps } = separerPreuve(r);
+    let p = await portee(env, r.token, comme, { chemin: url.pathname, corps, preuve });
+    if (p && p.preuve !== "ok" && (p.preuve !== "absente" || env.PREUVE_OBLIGATOIRE === "1")) {
+      if (p.preuve !== "heure") { await journaliser(env, p.reel, "refus", "appareil", 0, comme); ctx.waitUntil(surveiller(env, p.reel)); }
+      return json(403, { type: "error", error: refusPreuve(p.preuve) });
+    }
     // Accès tout juste partagé dans la feuille (« Partage aux assistants » ou « Groupes et unités ») : la synchronisation n'a peut-être pas encore eu lieu.
     // Une personne sans accès déclenche donc la vérification AVANT la réponse (au plus une par minute) : plus besoin de recharger la page ni d'attendre 23 h.
     if (p && p.acces === "aucun" && !comme && (url.pathname === "/donnees/moi" || url.pathname === "/donnees/arbre")) { derniereVerif = 0; await verifierMaj(env); p = await portee(env, r.token, comme); }
@@ -251,6 +277,12 @@ const gestionnaire = {
       if (!p.admin_reel) return erreur(403, "Réservé à l'administrateur.");
       const a = await env.AUTH.fetch("https://auth.interne/auth/habilites", { method: "POST", headers: { "content-type": "application/json", Origin: env.SELF_ORIGIN }, body: JSON.stringify({ token: r.token }) });
       return json(a.status, await a.json().catch(() => ({ ok: false })));
+    }
+    // Administrateur : qui a consulté quoi (jamais le contenu des fiches).
+    if (url.pathname === "/donnees/journal") {
+      if (!admin) return erreur(403, "Réservé à l'administrateur.");
+      const { results } = await env.DB.prepare("SELECT MAX(ts) AS ts, email, action, feuille, comme, count(*) AS fois, SUM(n) AS n FROM journal WHERE ts > ?1 GROUP BY date(ts / 1000, 'unixepoch'), email, action, feuille, comme ORDER BY ts DESC LIMIT 400").bind(Date.now() - 30 * 864e5).all();
+      return json(200, { ok: true, journal: results });
     }
     if (url.pathname === "/donnees/etat") {
       if (!admin) return erreur(403, "Réservé à l'administrateur.");
@@ -268,6 +300,7 @@ const gestionnaire = {
     // (un onglet par feuille, mêmes numéros de ligne et mêmes en-têtes que la feuille d'origine). En plusieurs appels pour rester léger.
     if (url.pathname === "/donnees/export") {
       if (!admin) return erreur(403, "Réservé à l'administrateur.");
+      if (r.etape === "creer" || (r.etape === "lire" && !(+r.debut > 0))) ctx.waitUntil(surveiller(env, reel, "copie complète des inscriptions demandée"));
       try {
       const SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file";
       const feuillesBase = (await env.DB.prepare("SELECT nom, lignes, entetes, maj FROM feuilles ORDER BY nom").all()).results.filter(f => f.lignes > 0);
@@ -384,7 +417,7 @@ const gestionnaire = {
     }
 
     const nom = String(r.feuille || "");
-    if (!peut(p, nom)) { await journaliser(env, reel, "refus", nom, 0, comme).catch(() => {}); return erreur(403, "Ces données ne vous concernent pas."); }
+    if (!peut(p, nom)) { await journaliser(env, reel, "refus", nom.slice(0, 60), 0, comme).catch(() => {}); ctx.waitUntil(surveiller(env, reel)); return erreur(403, "Ces données ne vous concernent pas."); }
     const conf = FEUILLES[nom], sc = portee_sql(p);
 
     if (url.pathname === "/donnees/arbre") { ctx.waitUntil(verifierMaj(env));   // effectifs par année / groupe / unité, dans la portée seulement
@@ -437,7 +470,7 @@ const gestionnaire = {
       const an = typeof r.an === "string" ? r.an.slice(0, 20) : "", gk = cle(r.gk), uk = cle(r.uk), q = typeof r.q === "string" ? r.q.trim().toLowerCase().slice(0, 60) : "";
       try {
       const lu = await env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM journal WHERE email = ?1 AND action IN ('lire','simule') AND ts > ?2").bind(reel, Date.now() - 3600000).first();
-      if (lu.n + limite > PLAFOND_HEURE) { await journaliser(env, reel, "refus", nom, 0, comme); return erreur(429, "Plafond de lecture horaire atteint : réessayez plus tard."); }
+      if (lu.n + limite > (p.admin_reel ? PLAFOND_HEURE : PLAFOND_CHEF)) { await journaliser(env, reel, "refus", nom, 0, comme); return erreur(429, "Plafond de lecture horaire atteint : réessayez plus tard."); }
       let where = " WHERE feuille = ?1" + sc.sql.replace(/gk = \?/, "gk = ?2").replace(/uk = \?/, "uk = ?3"), binds = [nom, ...sc.binds], n = binds.length;
       if (an) { binds.push(an); where += " AND an = ?" + (++n); }
       if (gk) { binds.push(gk); where += " AND gk = ?" + (++n); }
@@ -455,6 +488,7 @@ const gestionnaire = {
         correspondances = trouvees.length; lignes = trouvees.slice(debut, debut + limite);
       }
       await journaliser(env, reel, simule ? "simule" : "lire", nom, lignes.length, comme);   // lignes servies, pas lignes parcourues
+      if (lu.n + lignes.length >= ALERTE_LIGNES) ctx.waitUntil(surveiller(env, reel));
       return json(200, { ok: true, feuille: nom, debut, total: q ? correspondances : total, tronque, lignes });
       } catch (e) {
         // Repli : la base (D1) refuse ou est en panne (quota du plan gratuit, incident) → lecture directe de la feuille Google par le compte de service,
@@ -466,6 +500,9 @@ const gestionnaire = {
     }
     return erreur(404, "Adresse inconnue.");
   },
-  async scheduled(_evt, env, ctx) { ctx.waitUntil(toutSynchroniser(env)); }   // chaque nuit
+  async scheduled(_evt, env, ctx) {   // chaque nuit
+    ctx.waitUntil(toutSynchroniser(env));
+    ctx.waitUntil(env.DB.prepare("DELETE FROM journal WHERE ts < ?1").bind(Date.now() - 366 * 864e5).run().catch(() => {}));   // journal gardé un an
+  }
 };
 export default gestionnaire;

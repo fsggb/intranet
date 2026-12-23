@@ -20,6 +20,7 @@ async function jetonRelais(env, email, role) {
 export async function chatgdbConfig(req, env, url, json, erreur) {
   const r = await req.json().catch(() => ({}));
   let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
+  if (!qui.f) return erreur(403, "ChatGDB est réservé aux membres de la fédération.");
   if (!env.RELAIS_SECRET) return erreur(503, "ChatGDB n'est pas configuré (relais).");
   const admin = qui.r === "admin";
   if (url.pathname === "/chatgdb/credits") {

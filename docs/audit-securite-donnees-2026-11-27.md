@@ -1,5 +1,9 @@
 # Audit de sécurité : données sensibles de la fédération (27 novembre 2026)
 
+> **Rectification du 23/12/2026.** Le « jeton de données de 15 minutes » (`/auth/donnees/ouvrir`) et la limite de 2 000 lignes par heure décrits plus bas
+> n'existaient ni dans le code ni en production : une session copiée suffisait à lire les inscriptions. Ils sont remplacés par la **clé d'appareil**
+> (chaque demande est signée). Le document à jour est [protection-des-donnees.md](protection-des-donnees.md) ; celui-ci est gardé comme historique.
+
 Périmètre : Workers `auth`, `donnees`, `intranet`, base D1 `scouthub-donnees` (UE), accès chef, outils dynamiques.
 Objectif : **seul l'administrateur désigné (`DONNEES_ADMINS`) peut lire les données sensibles.**
 

@@ -33,8 +33,9 @@ const gestionnaire = {
   async fetch(req, env, ctx) {
     // Filet : une exception non prévue renvoie une réponse JSON avec les en-têtes CORS (sinon le navigateur affiche « serveur injoignable »).
     try { return await gestionnaire.traiter(req, env, ctx); } catch (e) {
+      console.error("ERREUR " + new URL(req.url).pathname + " " + String(e && e.stack || e).slice(0, 600));
       const o = req.headers.get("Origin") || "";
-      return new Response(JSON.stringify({ type: "error", ok: false, error: { message: "Erreur du serveur : " + String(e && e.message || e).slice(0, 200) } }), { status: 500, headers: { ...cors(env, o), "content-type": "application/json", "cache-control": "no-store" } });
+      return new Response(JSON.stringify({ type: "error", ok: false, error: { message: "Erreur du serveur : réessayez dans un instant." } }), { status: 500, headers: { ...cors(env, o), "content-type": "application/json", "cache-control": "no-store" } });
     }
   },
   async traiter(req, env, ctx) {

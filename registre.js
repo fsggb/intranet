@@ -21,7 +21,7 @@
   const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
   async function api(chemin, corps) {
-    let r; try { r = await fetch(API + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: (typeof Hub.simule === "function" ? Hub.simule() : "") || undefined, feuille, ...corps }), cache: "no-store" }); } catch { return Hub.hl ? Hub.hl.registre(chemin, { feuille, ...corps }) : (() => { throw Hub.panneReseau(); })(); }
+    let r; try { r = await Hub.demanderDonnees(chemin, { comme: Hub.simule() || undefined, feuille, ...corps }); } catch { return Hub.hl ? Hub.hl.registre(chemin, { feuille, ...corps }) : (() => { throw Hub.panneReseau(); })(); }
     let o; try { o = await r.json(); } catch { throw new Error("Réponse invalide du serveur."); }
     if (!o.ok) { if (r.status === 401) Hub.toLogin(); throw new Error(o.error && o.error.message || "Erreur."); }
     return o;
@@ -275,7 +275,7 @@
       if (bouton.classList.contains("occupe")) return; bouton.classList.add("occupe");
       const w = window.open("", "_blank"); if (w) w.document.write("<p style='font:16px sans-serif;padding:24px'>Ouverture du document…</p>");
       try {
-        const rep = await fetch(API + "/donnees/document", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: (typeof Hub.simule === "function" ? Hub.simule() : "") || undefined, feuille, rang: l.rang, colonne: c }), cache: "no-store" });
+        const rep = await Hub.demanderDonnees("/donnees/document", { comme: Hub.simule() || undefined, feuille, rang: l.rang, colonne: c });
         if (!rep.ok) { let m = "Document indisponible."; try { m = (await rep.json()).error.message || m; } catch {} throw new Error(m); }
         const url = URL.createObjectURL(await rep.blob()); if (w) w.location.href = url; else location.href = url;
         setTimeout(() => URL.revokeObjectURL(url), 10 * 60e3);

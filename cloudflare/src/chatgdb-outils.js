@@ -45,14 +45,15 @@ async function imageDistante(url, permis) {
   if (!permis.has(url)) return "Refusé : cette adresse n'a pas été vue dans la conversation. N'utilise que des adresses d'images issues des résultats de recherche ou données par la personne.";
   const r = await fetch(url, { redirect: "follow", headers: { "user-agent": "ChatGDB/1.0" } });
   const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  if (!r.ok || !/^image\/(jpeg|png|gif|webp)$/.test(type)) return "Ce n'est pas une image lisible (JPEG, PNG, GIF ou WebP).";
+  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(new URL(r.url || url).hostname) || !r.ok || !/^image\/(jpeg|png|gif|webp)$/.test(type)) return "Ce n'est pas une image lisible (JPEG, PNG, GIF ou WebP).";
   const buf = new Uint8Array(await r.arrayBuffer()); if (buf.length > 4 * 1024 * 1024) return "Image trop lourde (4 Mo au plus).";
   let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
   return [{ type: "image", source: { type: "base64", media_type: type, data: btoa(bin) } }];
 }
 export async function chatgdbOutil(req, env, json, erreur) {
   const r = await req.json().catch(() => ({}));
-  try { await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
+  let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
+  if (!qui.f) return erreur(403, "ChatGDB est réservé aux membres de la fédération.");
   const e = r.input && typeof r.input === "object" ? r.input : {};
   let res;
   try {

@@ -16,7 +16,7 @@
   let moi = null, rubriques = null, cause = "";
 
   if (typeof Hub.simule !== "function") cause = "Votre navigateur utilise une ancienne version de la page : rechargez avec Ctrl + F5.";
-  try { const r = await fetch(API + "/donnees/moi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: simule() || undefined }), cache: "no-store" }); moi = await r.json(); if (!moi.ok) cause = (moi.error && moi.error.message) || "Erreur " + r.status; } catch (e) { try { moi = await Hub.hl.registre("/donnees/moi"); } catch (x) { cause = cause || (Hub.hl && x.message) || "Serveur injoignable : vérifiez votre connexion."; } }
+  try { const r = await Hub.demanderDonnees("/donnees/moi", { comme: simule() || undefined }); moi = await r.json(); if (!moi.ok) cause = (moi.error && moi.error.message) || "Erreur " + r.status; } catch (e) { try { moi = await Hub.hl.registre("/donnees/moi"); } catch (x) { cause = cause || (Hub.hl && x.message) || "Serveur injoignable : vérifiez votre connexion."; } }
   try { rubriques = (await Hub.call("menu", { menu: "Inscriptions" })).rubriques; } catch {}
   const zone = $("cartes"); zone.textContent = "";
   if (!moi || !moi.ok) { $("ins-note").hidden = false; $("ins-note").textContent = "Les inscriptions ne peuvent pas s’afficher : " + (cause || "réponse inattendue du serveur") + (/Session|expir/i.test(cause) ? " Reconnectez-vous." : ""); return; }

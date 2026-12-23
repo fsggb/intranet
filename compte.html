@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IyCCqEgH9oSekDgvXqtCcWLF1RnhyMykRH5jie+IjFY=' https://accounts.google.com/gsi/client https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://auth.fsggb.workers.dev https://donnees.fsggb.workers.dev https://scouthub.fsggb.workers.dev https://intranet.fsggb.workers.dev https://accounts.google.com/gsi/; frame-src 'self' blob: https:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'self' blob:; base-uri 'self'; form-action 'self'">
   <script>if (window.top !== window.self) document.documentElement.remove();</script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -64,7 +65,9 @@
     <section class="panel stack" data-panneau="session" aria-labelledby="out-title" hidden>
       <h2 id="out-title">Session</h2>
       <p class="muted">La session reste ouverte 14 jours sur cet appareil.</p>
-      <div class="c-actions"><button id="changer" class="ghost" type="button">Changer de compte</button><button id="logout" class="ghost" type="button">Se déconnecter</button></div>
+      <div class="c-actions"><button id="changer" class="ghost" type="button">Changer de compte</button><button id="logout" class="ghost" type="button">Se déconnecter</button><button id="ailleurs" class="ghost" type="button">Déconnecter mes autres appareils</button></div>
+      <p class="muted">Téléphone perdu ou ordinateur partagé : le dernier bouton ferme toutes vos autres sessions.</p>
+      <p id="s-etat" class="status" role="status"></p>
     </section>
   </main>
   <script src="config.js"></script>

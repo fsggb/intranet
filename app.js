@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  { const d = document.getElementById("auth-autre"); if (d && !window.SCOUTHUB_GOOGLE_CLIENT_ID) d.open = true; }
   const { $, say, store } = Hub;
   // ---------- connexion : Google ou code à 6 chiffres reçu par e-mail (aucune inscription, aucun mot de passe) ----------
   let sentTo = "", resendTimer = 0;

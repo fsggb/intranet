@@ -19,7 +19,12 @@ const OUTILS = { ChatGDB: "CHATGDB", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTC
 const SANS_VIGNETTE = new Set(["ChatGDB", "ScoutMap"]);
 const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/intranet/";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webmanifest": "application/manifest+json" };
-const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
+const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "permissions-policy": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), browsing-topics=()", "cross-origin-opener-policy": "same-origin-allow-popups", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
+// Images venues du Drive (un SVG peut contenir un script) : affichables, jamais exécutables, même ouvertes seules dans un onglet.
+const INERTE = "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'self'";
+// Applications de bureautique, faites ailleurs (apps.txt) : elles travaillent sur l'appareil et n'ont aucune raison de joindre un serveur.
+// Une version piégée ne peut donc ni appeler les serveurs de la fédération, ni envoyer un fichier dehors. Même règle sur GitHub Pages (scripts/isoler-applications.mjs).
+const ISOLEES = "connect-src 'self' blob: data:; frame-src 'self' blob: data:; form-action 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 // Fichiers servis sans session : la page de connexion du portail et la page Outils en mode invité (aucune adresse d'application dans les fichiers : la liste vient du serveur, filtrée selon les droits).
 const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "common.js", "app.js", "scouthub-client.js", "sso.js", "exemple-sso.html", "assets/fsggb.png",
   // mode invité : la page Outils est la même pour tous ; le serveur n'envoie que les outils « Public » à qui n'a pas de session
@@ -91,7 +96,7 @@ async function driveListe(jeton, q) {
 // que sur un domaine propre, pas sur workers.dev : sans la base, chaque photo repassait par le Drive. Une vignette de plus d'un jour est servie telle
 // quelle et refaite derrière. Largeurs servies : 400 ou 800 px (« ?l= »), en WebP si le Drive le propose ; sans « l » : l'image d'origine (700 px au plus si elle est lourde).
 const LARGEURS = [400, 800], memoVignettes = new Map(), JOUR = 86400e3;
-const reponseImage = v => new Response(v.octets, { headers: { "content-type": v.type, "cache-control": "private, max-age=86400, stale-while-revalidate=2592000", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", ...SECURITE } });
+const reponseImage = v => new Response(v.octets, { headers: { "content-type": v.type, "cache-control": "private, max-age=86400, stale-while-revalidate=2592000", ...SECURITE, "content-security-policy": INERTE } });
 const enB64 = o => { let t = ""; for (let i = 0; i < o.length; i += 32768) t += String.fromCharCode(...o.subarray(i, i + 32768)); return btoa(t); };
 function retenir(cle, v) { if (memoVignettes.size > 80) memoVignettes.delete(memoVignettes.keys().next().value); memoVignettes.set(cle, v); }
 async function imageDrive(env, chemin, ctx, demandee) {
@@ -154,7 +159,7 @@ async function pdfDrive(env, chemin) {
     if (!f || (+f.size || 0) > 3e7) return erreur(404, "Document inconnu.");
     const r = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(f.id) + "?alt=media&supportsAllDrives=true", { headers: { authorization: "Bearer " + jeton } });
     if (!r.ok) return erreur(404, "Document inconnu.");
-    return new Response(r.body, { headers: { "content-type": "application/pdf", "content-disposition": "inline", "cache-control": "private, max-age=600", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; plugin-types application/pdf", ...SECURITE } });
+    return new Response(r.body, { headers: { "content-type": "application/pdf", "content-disposition": "inline", "cache-control": "private, max-age=600", ...SECURITE } });
   } catch { return erreur(502, "Document momentanément indisponible."); }
 }
 
@@ -193,7 +198,7 @@ async function miniature(env, jetonMini, ctx, taille) {
     if (!f || !f.thumbnailLink) return erreur(404, "Miniature indisponible.");
     const t = await fetch(f.thumbnailLink.replace(/=s\d+$/, "=s480"), { headers: { authorization: "Bearer " + jeton } });
     if (!t.ok) return erreur(404, "Miniature indisponible.");
-    const rep = new Response(t.body, { headers: { "content-type": t.headers.get("content-type") || "image/jpeg", "cache-control": "private, max-age=604800", "content-security-policy": "default-src 'none'", ...SECURITE } });
+    const rep = new Response(t.body, { headers: { "content-type": t.headers.get("content-type") || "image/jpeg", "cache-control": "private, max-age=604800", ...SECURITE, "content-security-policy": INERTE } });
     ctx.waitUntil(cache.put(cle, rep.clone()));
     return rep;
   } catch { return erreur(502, "Miniature momentanément indisponible."); }
@@ -336,6 +341,7 @@ async function servir(req, env, ctx) {
       ? await env.APPLICATIONS.fetch(new Request(new URL("/" + cle + url.search, "https://outil.interne"), { method: req.method, headers: propre }))
       : await fetch((appExt ? "https://fsggb.github.io/" : PROD) + cle + url.search, { method: req.method, headers: propre, redirect: "follow" });
     const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-store"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
+    if (env.APPLICATIONS && !appExt) h.set("content-security-policy", ISOLEES);
     const rep = new Response(r.body, { status: r.status, headers: h });
     return /^ScoutMap\//.test(cle) ? rep : avecVignette(rep);   // ScoutMap : pas de pastille de retour (elle gênait l'interface et s'imprimait avec les cartes)
 }

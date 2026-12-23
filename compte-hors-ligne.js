@@ -55,7 +55,7 @@
   async function ouvrir() {
     if (ouvert) return; ouvert = true; installation(); etats(); applications().catch(e => message(e.message));
     if (!window.SCOUTHUB_DONNEES_API || Hub.simule()) return;
-    let m = null; try { m = await (await fetch(window.SCOUTHUB_DONNEES_API + "/donnees/moi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token }), cache: "no-store" })).json(); } catch {}
+    let m = null; try { m = await (await Hub.demanderDonnees("/donnees/moi")).json(); } catch {}
     if (hl.reglages().inscriptions || (m && m.ok && m.feuilles.length)) { $("hl-ligne-ins").hidden = false; $("hl-ins-note").hidden = false; }
   }
   addEventListener("hl-ouvrir", ouvrir);

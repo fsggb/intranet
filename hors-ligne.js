@@ -56,6 +56,14 @@
     await Promise.all([new Promise(ok => { const r = indexedDB.deleteDatabase(BASE); r.onsuccess = r.onerror = r.onblocked = ok; }), window.caches ? caches.delete("scouthub-images-v1") : 0]).catch(() => {});
   }
 
+  // À chaque ouverture : ce qui a plus de 14 jours est effacé, même si personne ne le relit. (« l » : { t, iv, ct })
+  async function perimes() {
+    if (!(await indexedDB.databases?.().catch(() => []) || []).some(b => b.name === BASE)) return;
+    const s = await magasin("donnees", "readwrite");
+    s.openCursor().onsuccess = e => { const c = e.target.result; if (!c) return; if (Date.now() - (c.value && c.value.t || 0) > DUREE) c.delete(); c.continue(); };
+  }
+  setTimeout(() => perimes().catch(() => {}), 3000);
+
   // ---------- bandeau ----------
   let bandeau = null, plusVieille = 0;
   const quand = t => new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -84,7 +92,7 @@
 
   // ---------- inscriptions (seulement si la personne l'a demandé) ----------
   async function donnees(chemin, corps) {
-    const r = await fetch(window.SCOUTHUB_DONNEES_API + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, ...corps }), cache: "no-store" });
+    const r = await Hub.demanderDonnees(chemin, corps);
     const o = await r.json(); if (!o.ok) throw Object.assign(new Error(o.error && o.error.message || "Erreur."), { statut: r.status }); return o;
   }
   async function telechargerInscriptions(avance) {

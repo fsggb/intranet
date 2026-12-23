@@ -1,3 +1,4 @@
+import { lierCle, limiteReseau, refusPreuve, separerPreuve, sessionSansDonnees, verifierPreuve } from "./protection.js";
 import { verifierHumain, MSG_ROBOT } from "./robots.js";
 // ===== Identité et sessions : remplace les actions google / codeDemander / codeVerifier / session / me / logout /
 //       adminList / adminSetRole / adminDelete de l'ancien backend/Code.gs (Apps Script + PropertiesService).
@@ -217,6 +218,11 @@ async function journaliserAction(env, email, type, detail) {
     await env.DB.prepare("DELETE FROM actions WHERE id < (SELECT MAX(id) - 5000 FROM actions)").run();
   } catch { /* le journal ne doit jamais empêcher l'action */ }
 }
+async function fermerSessions(env, email, sauf) {
+  const x = await env.DB.prepare("DELETE FROM sessions WHERE email = ?1 AND hash <> ?2").bind(email, sauf || "").run();
+  try { await tablesApp(env); await env.DB.prepare("DELETE FROM app_jetons WHERE email = ?1").bind(email).run(); } catch { /* sans importance */ }
+  return x.meta && x.meta.changes || 0;
+}
 async function requireAdmin(env, token) {
   const email = await sessionEmail(env, token);
   const u = await getUser(env, email);
@@ -397,8 +403,38 @@ async function quotaIncrementer(env, jour) {
 }
 
 // ---------- routes ----------
+// Demandes qui exigent la signature de l'appareil (voir protection.js) : tout ce qui donne des droits, montre les comptes ou écrit dans la feuille.
+const SIGNEES = /^\/auth\/(admin\/|assistants(\/|$)|cellule$|ligne\/|entree\/|outil\/|outils\/disposer$|textes\/ecrire$|journal$|habilites$|sessions\/)/;
+const MSG_DEBIT = "Trop de demandes depuis votre connexion : patientez une heure ou connectez-vous avec Google.";
 export async function authRoute(req, env, url, json, erreur) {
   try {
+    if (SIGNEES.test(url.pathname) && !(url.hostname === "auth.interne")) {
+      const { preuve, corps } = separerPreuve(await req.clone().json().catch(() => ({}))), token = JSON.parse(corps).token;
+      await sessionEmail(env, token);   // session d'abord : une session finie reste « expirée »
+      const etat = await verifierPreuve(env, token, url.pathname, corps, preuve);
+      if (etat !== "ok" && (etat !== "absente" || env.PREUVE_OBLIGATOIRE === "1")) return json(403, { type: "error", error: refusPreuve(etat) });
+    }
+    // Première visite après la connexion : le navigateur dépose la partie publique de sa clé.
+    if (url.pathname === "/auth/cle/lier") {
+      const r = await req.json().catch(() => ({}));
+      await sessionEmail(env, r.token);
+      const motif = await lierCle(env, r.token, r.cle);
+      return motif ? json(403, { type: "error", error: { code: "appareil", message: motif } }) : json(200, { ok: true });
+    }
+    // « Déconnecter mes autres appareils » : toutes les sessions de la personne sauf celle-ci, et les sites branchés.
+    if (url.pathname === "/auth/sessions/fermer") {
+      const r = await req.json().catch(() => ({}));
+      const email = await sessionEmail(env, r.token), n = await fermerSessions(env, email, await sha256(String(r.token)));
+      await journaliserAction(env, email, "deconnexion", { mail: email, sessions: n });
+      return json(200, { ok: true, n });
+    }
+    // Administrateur : ferme toutes les sessions d'une personne (téléphone perdu, départ, doute).
+    if (url.pathname === "/auth/admin/deconnecter") {
+      const r = await req.json().catch(() => ({}));
+      const admin = await requireAdmin(env, r.token), email = cleanEmail(r.email), n = await fermerSessions(env, email, admin === email ? await sha256(String(r.token)) : "");
+      await journaliserAction(env, admin, "deconnexion", { mail: email, sessions: n });
+      return json(200, { ok: true, n });
+    }
     if (url.pathname === "/auth/google") {
       const r = await req.json().catch(() => ({}));
       if (!env.GOOGLE_CLIENT_ID) throw new Erreur("La connexion Google n'est pas encore activée.", 503);
@@ -419,6 +455,7 @@ export async function authRoute(req, env, url, json, erreur) {
       if (!email) throw new Erreur("Adresse e-mail invalide.");   // n'importe quelle adresse : le code prouve qu'elle appartient à la personne (accès membre ; les droits de chef viennent de la feuille)
       if (await adminGoogleSeul(env, email)) throw new Erreur("Les comptes administrateur se connectent uniquement avec Google.");
       if (!(await verifierHumain(env, req, r.humain))) throw new Erreur(MSG_ROBOT, 403);
+      if (!(await limiteReseau(env, req, "code", 20))) throw new Erreur(MSG_DEBIT, 429);
       await purgerCodesExpires(env);
       const existant = await env.DB.prepare("SELECT * FROM login_codes WHERE email = ?1").bind(email).first();
       const maintenant = Date.now();
@@ -441,6 +478,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const r = await req.json().catch(() => ({}));
       const email = cleanEmail(r.email);
       if (!email || await adminGoogleSeul(env, email)) throw new Erreur("Adresse non autorisée pour cette connexion.");
+      if (!(await limiteReseau(env, req, "essai", 60))) throw new Erreur(MSG_DEBIT, 429);
       const c = await env.DB.prepare("SELECT * FROM login_codes WHERE email = ?1 AND exp > ?2").bind(email, Date.now()).first();
       if (!c) throw new Erreur("Code expiré ou inconnu : demandez-en un nouveau.");
       const code = String(r.code || "").replace(/\D/g, "");
@@ -456,6 +494,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const email = cleanEmail(r.email);
       if (!email) throw new Erreur("Adresse e-mail invalide.");   // n'importe quelle adresse : le code prouve qu'elle appartient à la personne (accès membre ; les droits de chef viennent de la feuille)
       if (await adminGoogleSeul(env, email)) throw new Erreur("Les comptes administrateur se connectent uniquement avec Google.");
+      if (!(await limiteReseau(env, req, "code", 20))) throw new Erreur(MSG_DEBIT, 429);
       await env.DB.prepare("DELETE FROM magic_links WHERE exp < ?1").bind(Date.now()).run();
       const existant = await env.DB.prepare("SELECT * FROM magic_links WHERE email = ?1 ORDER BY envoye DESC LIMIT 1").bind(email).first();
       const maintenant = Date.now();
@@ -503,7 +542,7 @@ export async function authRoute(req, env, url, json, erreur) {
       await tablesApp(env);
       const dej = await env.DB.prepare("SELECT scopes FROM app_autorisations WHERE email = ?1 AND origine = ?2").bind(email, origine).first();
       const accorde = new Set(dej ? String(dej.scopes).split(" ") : []);
-      if (!r.consentir && !scopes.every(x => accorde.has(x))) return json(200, { ok: true, consentement: true, origine, scopes, nouveaux: scopes.filter(x => !accorde.has(x)) });
+      if (!r.consentir && (origine === "null" || !scopes.every(x => accorde.has(x)))) return json(200, { ok: true, consentement: true, origine, scopes, nouveaux: scopes.filter(x => !accorde.has(x)) });
       if (r.consentir) {
         const tous = [...new Set([...accorde, ...scopes])].filter(Boolean).sort().join(" "), nom = String(r.nom || "").slice(0, 60), maintenant = Date.now();
         await env.DB.prepare("INSERT INTO app_autorisations (email, origine, scopes, nom, cree, maj) VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT(email, origine) DO UPDATE SET scopes = ?3, nom = CASE WHEN ?4 <> '' THEN ?4 ELSE nom END, maj = ?5").bind(email, origine, tous, nom, maintenant).run();
@@ -578,7 +617,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const u = await getUser(env, e.email);
       if (!u) throw new Erreur("Compte introuvable.", 403);
       const rep = { ok: true, user: publicUser(await effectif(env, e.email)) };
-      if (r.session) rep.token = await nouvelleSession(env, e.email);   // applications web hors domaine : leur propre session
+      if (r.session) { rep.token = await nouvelleSession(env, e.email); await sessionSansDonnees(env, rep.token); }   // applications web hors domaine : leur propre session
       return json(200, rep);
     }
     // Serveur à serveur (Apps Script, ancienne version du portail) : « ce jeton de session est-il valide, et pour qui ? ».
@@ -646,7 +685,8 @@ export async function authRoute(req, env, url, json, erreur) {
       const r = await req.json().catch(() => ({}));
       const reel = await sessionEmail(env, r.token);
       if (r.comme && !adminDonnees(env, reel)) throw new Erreur("Simulation réservée à l'administrateur.", 403);
-      return json(200, { ok: true, reel, admin_reel: adminDonnees(env, reel), ...(await porteeDonnees(env, r.comme ? cleanEmail(r.comme) : reel)), simule: !!r.comme });
+      const preuve = r.controle ? await verifierPreuve(env, r.token, String(r.controle.chemin || ""), String(r.controle.corps || ""), r.controle.preuve) : "absente";   // demandé par le Worker « donnees »
+      return json(200, { ok: true, preuve, reel, admin_reel: adminDonnees(env, reel), ...(await porteeDonnees(env, r.comme ? cleanEmail(r.comme) : reel)), simule: !!r.comme });
     }
     // Profil d'une adresse, pour qu'un administrateur voie TOUT le site comme cette personne (lecture seule : le serveur
     // n'accepte « comme » que sur des lectures, jamais sur une écriture). Réservé à DONNEES_ADMINS.
@@ -1150,6 +1190,7 @@ export async function authRoute(req, env, url, json, erreur) {
       // nationale/admin : ces rôles supposent un vrai compte @fsggb.fr de la fédération.
       if (!u.fsggb && r.role !== "adherent" && r.role !== "parent") throw new Erreur("Ce compte n'est pas un compte @fsggb.fr : il ne peut pas recevoir ce rôle.");
       await saveUser(env, email, { role: r.role, created: u.created, name: u.name, google: u.google, picture: u.picture, fsggb: u.fsggb });
+      await journaliserAction(env, await sessionEmail(env, r.token), "role", { mail: email, avant: u.role, apres: r.role });
       return json(200, { ok: true });
     }
     if (url.pathname === "/auth/admin/delete") {
@@ -1157,11 +1198,15 @@ export async function authRoute(req, env, url, json, erreur) {
       await requireAdmin(env, r.token);
       const email = cleanEmail(r.email);
       if (adminProtege(env, email)) throw new Erreur("Un compte administrateur ne peut pas être supprimé.");
+      await fermerSessions(env, email, "");
       await env.DB.prepare("DELETE FROM portees WHERE email = ?1").bind(email).run();
       await env.DB.prepare("DELETE FROM users WHERE email = ?1").bind(email).run();
       return json(200, { ok: true });
     }
-  } catch (e) { return erreur(e instanceof Erreur ? e.code : 500, e && e.message ? e.message : "Erreur du serveur."); }
+  } catch (e) {
+    if (e instanceof Erreur) return erreur(e.code, e.message);
+    console.error("ERREUR " + url.pathname + " " + String(e && e.stack || e).slice(0, 600)); return erreur(500, "Erreur du serveur : réessayez dans un instant.");
+  }
   return erreur(404, "Adresse inconnue.");
 }
 
@@ -1169,7 +1214,7 @@ export async function authRoute(req, env, url, json, erreur) {
 export async function quiEstCe(env, token, emailForce) {
   const email = emailForce || await sessionEmail(env, token);
   const u = await effectif(env, email);
-  return { e: email, r: normRole(u.role), n: nomAffichable({ ...u, email }), groupe_id: u.groupe_id, unite_id: u.unite_id };
+  return { e: email, f: !!u.fsggb || normRole(u.role) !== "adherent" && normRole(u.role) !== "parent", r: normRole(u.role), n: nomAffichable({ ...u, email }), groupe_id: u.groupe_id, unite_id: u.unite_id };
 }
 // Pour les futures routes de données sensibles (fiches sanitaires, listes d'adhérents…) : filtrer AVANT d'envoyer,
 // jamais seulement côté affichage. `qui` est l'objet renvoyé par quiEstCe (ou getUser/publicUser).

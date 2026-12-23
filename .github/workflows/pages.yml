@@ -162,6 +162,7 @@ jobs:
           mkdir build
           # Le portail (sans le serveur, les docs ni la configuration du dépôt)
           tar -c --exclude='./.git' --exclude='./.github' --exclude='./backend' --exclude='./docs' --exclude='./build' --exclude='./artifacts' --exclude='./scripts' --exclude='*.md' --exclude='./apps.txt' --exclude='./cloudflare' --exclude='./CLAUDE.md' . | tar -x -C build
+          node scripts/csp.mjs --verifier   # une page avec un script non prévu arrête la publication
           # Versions dans les pages du portail : un navigateur ne garde plus une ancienne version des scripts et feuilles de style
           v="${GITHUB_SHA::8}"
           for f in build/*.html; do sed -i -E "s#(src|href)=\"(config|common|portail|app|admin|aide|compte|onglet|registre|rubrique|document|documentation|inscriptions|partage|outils|outils-edition|entrees|explorateur|autoriser|admin-donnees|scouthub-client|hors-ligne|compte-hors-ligne|guide)\.js\"#\1=\"\2.js?v=${v}\"#g; s#href=\"(styles|hub|registre|rubrique)\.css\"#href=\"\1.css?v=${v}\"#g" "$f"; done
@@ -184,6 +185,7 @@ jobs:
             esac
           done < <(grep -vE '^\s*(#|$)' apps.txt)
           echo "$VERSIONS" > build/mirrors.json
+          node scripts/isoler-applications.mjs build $(awk '$1=="release"{print $2}' apps.txt)   # ces applications ne joignent aucun serveur
           node scripts/liste-fichiers.mjs build $(awk '$1=="release"{print $2}' apps.txt)   # listes pour le téléchargement hors ligne
           # Base de connaissances de ChatGDB : elle vit dans le dépôt ChatGDB (connaissances/src/*.md). ChatGDB n'est plus
           # assemblé ici (il se publie seul sur https://fsggb.github.io/ChatGDB/), donc on le clone à part, juste pour ça,

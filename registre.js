@@ -2,7 +2,7 @@
 // (par année puis groupe puis unité, ou par groupe puis unité), fil d'Ariane façon explorateur, fiche détaillée.
 // Chaque personne ne reçoit du serveur QUE les lignes de sa portée (administrateur : tout ; chef de groupe : son groupe ;
 // chef d'unité : son unité). Pendant une simulation (administrateur), le serveur applique la portée de l'adresse simulée.
-// Rien n'est conservé sur l'appareil, sauf la largeur du panneau. Tout est écrit avec textContent.
+// Rien n'est conservé sur l'appareil, sauf la largeur du panneau et, si la personne l'a demandé dans Mon compte > Hors ligne, une copie chiffrée (hors-ligne.js). Tout est écrit avec textContent.
 (async () => {
   "use strict";
   const { $ } = Hub, API = window.SCOUTHUB_DONNEES_API, PAGE = 100, LARGEUR = "scouthub.registre.largeur";
@@ -21,7 +21,7 @@
   const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
   async function api(chemin, corps) {
-    let r; try { r = await fetch(API + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: (typeof Hub.simule === "function" ? Hub.simule() : "") || undefined, feuille, ...corps }), cache: "no-store" }); } catch { throw new Error("Serveur injoignable."); }
+    let r; try { r = await fetch(API + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: (typeof Hub.simule === "function" ? Hub.simule() : "") || undefined, feuille, ...corps }), cache: "no-store" }); } catch { return Hub.hl ? Hub.hl.registre(chemin, { feuille, ...corps }) : (() => { throw Hub.panneReseau(); })(); }
     let o; try { o = await r.json(); } catch { throw new Error("Réponse invalide du serveur."); }
     if (!o.ok) { if (r.status === 401) Hub.toLogin(); throw new Error(o.error && o.error.message || "Erreur."); }
     return o;

@@ -102,7 +102,9 @@
     // Panne de réseau : à ne JAMAIS confondre avec une session expirée (une coupure de quelques secondes déconnectait la personne).
     panneReseau: () => Object.assign(new Error(navigator.onLine === false ? "Vous êtes hors ligne : cette action demande le réseau." : "Serveur injoignable."), { reseau: true }),
 
-    async call(action, data = {}) {
+    // Lectures courantes : gardées (chiffrées) sur l'appareil par hors-ligne.js et rendues quand le réseau manque.
+    call: (action, data = {}) => Hub.hl ? Hub.hl.course(action, data, () => Hub.appel(action, data)) : Hub.appel(action, data),
+    async appel(action, data = {}) {
       if (simule()) {
         if (action === "me") return { ok: true, user: (await Hub.call("profil", { comme: simule() })).user };
         if (LECTURES_COMME.has(action) && !data.comme) data = { ...data, comme: simule() };
@@ -138,7 +140,7 @@
     },
 
     toLogin() {
-      store.set(null);
+      store.set(null); if (Hub.hl) Hub.hl.effacer();
       // Hors du dossier de ScoutHub (ex. /ChatGDB/ publié ailleurs) : adresse absolue du site ; dedans : adresse relative au portail.
       const rel = location.pathname.startsWith(ROOT.pathname) ? location.pathname.slice(ROOT.pathname.length) : location.pathname;
       location.replace(ROOT.href + "index.html?next=" + encodeURIComponent(rel + location.search));
@@ -151,7 +153,8 @@
       // ci-dessous : une fois la session révoquée, il répondrait « connexion requise » sans rien effacer.
       if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) { try { await fetch("/_deconnexion", { method: "POST", credentials: "same-origin", redirect: "manual", cache: "no-store" }); } catch {} }
       try { if (store.get()) await Hub.call("logout"); } catch {}
-      store.set(null); location.replace(ROOT.href + "index.html" + (choisir === true ? "?choisir=1" : ""));
+      store.set(null); if (Hub.hl) await Hub.hl.effacer();
+      location.replace(ROOT.href + "index.html" + (choisir === true ? "?choisir=1" : ""));
     },
 
     // Pages réservées (documentation/inscriptions/compte/administration/aide) : <main id="main" hidden> dans le
@@ -202,6 +205,7 @@
       crayon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
       gaufre: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">'+[5,12,19].flatMap(y=>[5,12,19].map(x=>'<circle cx="'+x+'" cy="'+y+'" r="1.8"/>')).join('')+'</svg>',
       aide: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92A3.5 3.5 0 0 0 13 15h-2v-.5c0-1 .4-1.9 1.17-2.59l1.24-1.26A1.99 1.99 0 0 0 14 9a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .88-.36 1.68-.93 2.25z"/></svg>',
+      horsligne: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>',
       deconnexion: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>'
     },
 
@@ -211,6 +215,7 @@
       const items = Hub.tabs(user).map(([id, label, href]) => ({ id, label, href, icon: Hub.ICONS[id] }));
       items.push({ id: "aide", label: "Aide", href: "aide.html", icon: Hub.ICONS.aide });
       items.push({ id: "compte", label: "Mon compte", href: "compte.html", icon: Hub.ICONS.compte });
+      if (Hub.hl) items.push({ id: "horsligne", label: "Hors ligne", href: "compte.html#horsligne", icon: Hub.ICONS.horsligne });
       if (user.role === "admin") items.push({ id: "administration", label: "Administration", href: "admin.html", icon: Hub.ICONS.administration });
       return items;
     },

@@ -13,6 +13,9 @@
   <meta property="og:image" content="https://intranet.fsggb.workers.dev/assets/fsggb.png">
   <title>Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons-app/masque-512.png">
+  <meta name="theme-color" content="#000761">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
 </head>
@@ -79,9 +82,9 @@
   <script src="config.js"></script>
   <script>(() => { const d = document.getElementById("auth-autre"); if (d && !window.SCOUTHUB_GOOGLE_CLIENT_ID) d.open = true; })();</script>
   <script src="common.js"></script>
+  <script src="hors-ligne.js"></script>
   <script src="/ChatGDB/panneau.js" data-contexte="accueil"></script>
   <script src="app.js"></script>
   <script src="scouthub-client.js" data-app="ScoutHub"></script>
-  <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

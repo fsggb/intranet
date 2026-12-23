@@ -4,38 +4,31 @@ import { quiEstCe } from "./auth.js";
 
 export const OUTIL_IMAGE = { name: "voir_image", description: "Télécharge une image à partir de son adresse directe (https) pour que tu la VOIES réellement (photo, schéma, carte, capture…). À utiliser sur les adresses d'images trouvées dans les résultats de recherche ou données par l'utilisateur. Formats : JPEG, PNG, GIF, WebP, 4 Mo au plus.", input_schema: { type: "object", properties: { url: { type: "string", description: "Adresse directe de l'image, en https." } }, required: ["url"] } };
 export const OUTILS_BASE = [
-  { name: "chercher_connaissances", description: "Cherche dans la base de connaissances de la fédération : fiches de synthèse détaillées tirées de la documentation (froissartage, nœuds et matelotage, cuisine de camp, feu, entretien des outils, pyrotechnie, topographie, cryptographie, documents religieux, carnet de chants) et notices complètes des applications de ScoutHub. À consulter AVANT le web pour toute question technique scoute ou sur une application. Renvoie identifiants, titres, thèmes, résumés, sections et fiches liées.", input_schema: { type: "object", properties: { requete: { type: "string", description: "Quelques mots-clés ou la question." }, theme: { type: "string", description: "Facultatif : limiter à un thème (ex. Froissartage)." } }, required: ["requete"] } },
+  { name: "chercher_connaissances", description: "Cherche dans la base de connaissances de la fédération : fiches de synthèse détaillées tirées de la documentation (froissartage, nœuds et matelotage, cuisine de camp, feu, entretien des outils, pyrotechnie, topographie, cryptographie, documents religieux, carnet de chants) et notices complètes des applications de ScoutHub. À consulter AVANT le web pour toute question technique scoute ou sur une application. Cherche dans le texte entier, section par section, et tolère les fautes. Renvoie les sections les plus proches : identifiant de la fiche, titre, thème, section, extrait.", input_schema: { type: "object", properties: { requete: { type: "string", description: "Quelques mots-clés ou la question." }, theme: { type: "string", description: "Facultatif : limiter à un thème (ex. Froissartage)." } }, required: ["requete"] } },
+  { name: "carte_connaissances", description: "Montre ce que contient la base de connaissances : sans thème, la liste des thèmes ; avec un thème, toutes ses fiches et leurs sections. À utiliser quand chercher_connaissances ne trouve pas, ou pour savoir ce qui existe sur un sujet.", input_schema: { type: "object", properties: { theme: { type: "string", description: "Facultatif : un thème de la carte (ex. Applications)." } } } },
   { name: "lire_fiche", description: "Lit une fiche de la base de connaissances en entier (identifiant donné par chercher_connaissances), ou seulement une section. Indique ses sources (documents du Drive) et ses fiches liées.", input_schema: { type: "object", properties: { id: { type: "string" }, section: { type: "string", description: "Facultatif : titre (ou début du titre) de la section voulue." } }, required: ["id"] } }
 ];
-const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-let memoIndex = null, memoDate = 0;
-async function lire(env, chemin) { const r = await env.CHATGDB.fetch(new Request("https://outil.interne" + chemin)); return r.ok ? r : null; }
-async function index(env) {
-  if (memoIndex && Date.now() - memoDate < 600000) return memoIndex;
-  const r = await lire(env, "/connaissances/index.json"); if (!r) return null;
-  memoIndex = await r.json(); memoDate = Date.now(); return memoIndex;
+// Base de connaissances (SQLite, construite par GitHub depuis les fiches Markdown du dépôt ChatGDB) : un seul moteur, dans le Worker « chatgdb ».
+async function base(env, quoi, params) {
+  const r = await env.CHATGDB.fetch(new Request("https://outil.interne/connaissances/api/" + quoi + "?" + new URLSearchParams(params)));
+  return r.ok ? r.json() : r.status === 404 ? null : Promise.reject(new Error("base " + r.status));
 }
-export async function chercher(env, requete, theme) {
-  const idx = await index(env); if (!idx || !idx.fiches) return null;
-  const mots = norm(requete).split(" ").filter(m => m.length > 2).slice(0, 12), th = norm(theme), voisins = {};
-  (idx.liens || []).forEach(l => { (voisins[l.de] = voisins[l.de] || []).push(l.vers); (voisins[l.vers] = voisins[l.vers] || []).push(l.de); });
-  return idx.fiches.map(f => {
-    if (th && norm(f.theme) !== th) return null;
-    const titre = norm(f.titre), cles = norm((f.mots_cles || []).join(" ")), reste = norm(f.resume + " " + (f.sections || []).join(" ") + " " + f.theme);
-    let score = 0;
-    mots.forEach(m => { const r = m.slice(0, Math.max(4, m.length - 2)); if (titre.includes(r)) score += 5; if (cles.includes(r)) score += 3; if (reste.includes(r)) score += 1; });
-    if (f.type === "document") score -= 0.5;
-    return score > 0 ? { s: score, f } : null;
-  }).filter(Boolean).sort((a, b) => b.s - a.s).slice(0, 8)
-    .map(({ f }) => ({ id: f.id, titre: f.titre, theme: f.theme, type: f.type, resume: f.resume, sections: (f.sections || []).slice(0, 15), sources: f.sources, liees: (voisins[f.id] || []).slice(0, 8) }));
+// Sections complètes les plus proches de la question (pour l'Aide, qui favorise les fiches des applications)
+export const passages = (env, q, n = 5, prefere = "Applications") => base(env, "sections", { q, n, prefere });
+let memoCarte = null, memoDate = 0;
+// La carte : une ligne par thème, donnée d'office aux deux assistants pour qu'ils sachent ce qui existe et où chercher
+export async function carteTexte(env) {
+  if (memoCarte && Date.now() - memoDate < 600000) return memoCarte;
+  try { memoCarte = (await base(env, "carte", {})).map(t => "- " + t.theme + " (" + t.fiches + " fiches) : " + t.description).join("\n"); memoDate = Date.now(); } catch { return memoCarte || ""; }
+  return memoCarte;
 }
-async function lireFiche(env, id, section) {
-  id = String(id || "").replace(/[^a-z0-9-]/g, "").slice(0, 100); if (!id) return "Identifiant manquant.";
-  const r = await lire(env, "/connaissances/fiches/" + id + ".json"); if (!r) return "Fiche introuvable : " + id + ". Utilise chercher_connaissances.";
-  const f = await r.json(); let corps = f.contenu || "";
-  if (section) { const s = norm(section), choix = corps.split(/\n(?=#{2,3}\s)/).filter(p => norm(p.split("\n")[0]).includes(s)); if (choix.length) corps = choix.join("\n\n"); }
+// Les trois outils de lecture, communs à ChatGDB et à l'Aide. Toujours un texte.
+export async function outilConnaissances(env, nom, e) {
+  if (nom === "chercher_connaissances") { const r = await base(env, "chercher", { q: String(e.requete || "").slice(0, 300), theme: String(e.theme || "") }); return r && r.length ? JSON.stringify(r) : "Aucune fiche ne correspond : essaie d'autres mots, ou carte_connaissances pour voir ce qui existe."; }
+  if (nom === "carte_connaissances") { const r = await base(env, "carte", { theme: String(e.theme || "") }); return r && r.length ? JSON.stringify(r).slice(0, 30000) : "Thème inconnu. Sans thème, l'outil donne la liste."; }
+  const f = await base(env, "fiche", { id: String(e.id || "").slice(0, 100), section: String(e.section || "") }); if (!f) return "Fiche introuvable : " + String(e.id || "").slice(0, 100) + ". Utilise chercher_connaissances.";
   const src = (f.sources || []).map(x => "- " + (x.titre || "") + (x.pages ? " (p. " + x.pages + ")" : "") + (x.drive ? " https://drive.google.com/file/d/" + x.drive + "/view" : x.url ? " " + x.url : "")).join("\n");
-  return "# " + f.titre + " [" + f.theme + "]\n" + (f.resume ? f.resume + "\n\n" : "") + corps.slice(0, 40000) + (src ? "\n\nSources :\n" + src : "") + ((f.liens || []).length ? "\nFiches liées : " + f.liens.join(", ") : "");
+  return "# " + f.titre + " [" + f.theme + "]\n" + (f.resume ? f.resume + "\n\n" : "") + f.contenu.slice(0, 40000) + (src ? "\n\nSources :\n" + src : "") + ((f.liens || []).length ? "\nFiches liées : " + f.liens.join(", ") : "");
 }
 // Image distante : seulement une adresse https vue dans la conversation (résultat de recherche, message), jamais une adresse inventée ou interne.
 async function imageDistante(url, permis) {
@@ -58,8 +51,7 @@ export async function chatgdbOutil(req, env, json, erreur) {
   let res;
   try {
     if (!env.CHATGDB) res = "Base de connaissances indisponible.";
-    else if (r.nom === "chercher_connaissances") { const rc = await chercher(env, String(e.requete || "").slice(0, 300), e.theme); res = rc === null ? "Base de connaissances indisponible." : rc.length ? JSON.stringify(rc) : "Aucune fiche ne correspond."; }
-    else if (r.nom === "lire_fiche") res = await lireFiche(env, e.id, e.section);
+    else if (/^(chercher_connaissances|lire_fiche|carte_connaissances)$/.test(r.nom)) res = await outilConnaissances(env, r.nom, e);
     else if (r.nom === "voir_image") res = await imageDistante(e.url, new Set((Array.isArray(r.urls) ? r.urls : []).slice(0, 300).map(u => String(u).slice(0, 2000))));
     else res = "Outil non disponible pour le moment.";
   } catch { res = "Lecture impossible pour le moment."; }

@@ -2,7 +2,7 @@
 // L'identité est celle de la connexion unique ; le jeton remis au navigateur est celui du relais (/chat), signé avec RELAIS_SECRET.
 import { quiEstCe } from "./auth.js";
 import { etatCredits, MODELES } from "./chatgdb.js";
-import { OUTILS_BASE, OUTIL_IMAGE } from "./chatgdb-outils.js";
+import { OUTILS_BASE, OUTIL_IMAGE, carteTexte } from "./chatgdb-outils.js";
 import { FIXE, AUTONOMIE, VIGILANCE, CHARTE, PRIORITE, APPS, APPROF, STANDARD } from "./chatgdb-prompt.js";
 
 const enc = new TextEncoder();
@@ -39,7 +39,8 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
     r.custom ? "Préférences de l'utilisateur et consignes de l'interface (à respecter sauf si elles contredisent ce qui précède) : " + String(r.custom).slice(0, 14000) : "",
     r.style === "detail" ? "Style demandé : réponses détaillées et structurées." : "Style demandé : réponses courtes.",
     approfondie ? APPROF : STANDARD, apps.length ? APPS : ""].filter(Boolean).join("\n\n");
-  const systeme = [FIXE, variable];
+  const carte = env.CHATGDB ? await carteTexte(env) : "";
+  const systeme = [FIXE + (carte ? "\n\nCARTE DE LA BASE DE CONNAISSANCES (outils chercher_connaissances, lire_fiche, carte_connaissances) :\n" + carte : ""), variable];
   const outils = OUTILS_BASE.concat(r.web === false ? [] : [OUTIL_IMAGE,
     { type: "web_search_" + WEB[modele], name: "web_search", max_uses: approfondie ? 12 : 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
     { type: "web_fetch_" + (WEB[modele] === "20260209" ? "20260209" : "20250910"), name: "web_fetch", max_uses: approfondie ? 8 : 3 }]);

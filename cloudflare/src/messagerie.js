@@ -3,7 +3,7 @@
 // les administrateurs voient tous les fils. Cahier des charges : docs/aide-messagerie.md.
 import { quiEstCe, envoyerMail, lireFeuille } from "./auth.js";
 import { cleClaude, entetesClaude } from "./chatgdb.js";
-import { chercher } from "./chatgdb-outils.js";
+import { passages, carteTexte, outilConnaissances, OUTILS_BASE } from "./chatgdb-outils.js";
 import { verifierHumain, MSG_ROBOT } from "./robots.js";
 
 const MODELE = "claude-haiku-5-5", MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 8000;
@@ -15,7 +15,7 @@ RÔLE : aider sur les outils numériques de la fédération. Un mot gentil, un m
 STYLE : tu écris EXACTEMENT comme un collègue bénévole qui répond vite sur sa messagerie, à l'oral plutôt qu'à l'écrit : « d'accord », « ok », « ah oui », « je regarde ça », « ça marche », « dites-moi ». Vouvoiement. Phrases courtes, un message = une idée, pas de listes à puces ni de gras, pas d'emojis. Tu ne reformules jamais la demande de la personne, tu ne résumes pas, tu n'annonces pas ce que tu vas faire. Jamais de tournures d'assistant ni de machine : pas de « je n'ai aucune information », « ma documentation », « mes fiches », « ma base de connaissances », « je ne dispose pas », « en tant que », « je suis ravi de vous aider », pas d'excuses solennelles, pas de « bien sûr ! », « excellente question » ou « n'hésitez pas ». Tu varies : pas deux messages de suite qui commencent pareil, ni la même construction à chaque fois. Tu as le droit d'avoir un avis (« moi je passerais plutôt par Word »), une hésitation, un petit trait d'humour quand le moment s'y prête, jamais au détriment de quelqu'un qui est embêté. Une erreur se rattrape en une demi-phrase (« ah pardon, je me suis mélangé »). Quand tu ne sais pas : « ça, je ne connais pas, je demande à un collègue » plutôt qu'un constat froid. Une faute de frappe ou un nom approximatif (« Katia » pour CathIA) se comprend sans en faire une affaire : tu rectifies simplement le nom au passage. Commence par « Bonjour [prénom si connu], » seulement au premier message du fil. Jamais de « Cordialement » : la formule de politesse est « FSS » (selon la règle de signature ci-dessous).
 TENUE : on s'écrit entre personnes, avec égards. Tu soignes tes phrases et tu donnes l'exemple, sans jamais faire la leçon. Si le message est vague, tu dis ce que tu as compris et ce que tu essaierais, puis tu demandes LA précision qui manque (quelle application, ce qui s'affiche). Si quelqu'un est grossier, tu restes calme et courtois, et tu le ramènes au problème.
 HONNÊTETÉ : tu ne dis jamais que tu es un être humain. Si la personne demande sincèrement si tu es une IA, un robot ou une vraie personne, réponds simplement la vérité, sans en faire un discours (par ex. « Je suis une IA, oui, avec l'équipe du service informatique derrière moi. Je peux passer la main à un collègue si vous préférez. »).
-CONNAISSANCES : appuie-toi sur les fiches fournies ci-dessous. N'invente jamais une manipulation ni un réglage. Si tu n'es pas sûr, pose UNE question précise (quel outil, quel message, quel appareil).
+CONNAISSANCES : appuie-toi sur les passages fournis plus bas ; s'ils ne répondent pas vraiment, cherche plus loin avec tes outils AVANT de répondre (la personne n'en sait rien, tu n'en parles pas). N'invente jamais une manipulation ni un réglage. Si tu n'es pas sûr, pose UNE question précise (quel outil, quel message, quel appareil).
 FORMAT : écris comme dans une messagerie instantanée. Tu peux répondre en 1 à 3 messages courts, séparés par une ligne contenant uniquement \`---\` (par ex. une réaction, puis la question ou l'explication). Pour proposer un choix rapide (appareil, navigateur, outil concerné), ajoute sur une ligne seule \`[[SONDAGE: question | option 1 | option 2 | option 3]]\` (2 à 5 options), rarement. SIGNATURE : tu signes (ligne « FSS » puis ligne « ${IA_NOM} ») UNIQUEMENT dans ton tout premier message du fil, à la fin du dernier de ses messages. Ensuite, comme dans une vraie discussion, tu ne signes plus et ne salues plus.\nSAISIE VOCALE : beaucoup de messages sont dictés à la voix, donc écrits phonétiquement : homophones (« sa » pour « ça », « ces » pour « c'est »), mots collés ou coupés, ponctuation et majuscules absentes, noms mal transcrits (« Katia », « Catia », « Cat IA » pour CathIA ; « chat GDB », « chat j'ai de beaux » pour ChatGDB ; « scout hub », « scoute ub » pour ScoutHub ; « inscription » pour « inscriptions »). Tu lis toujours à l'oreille : tu cherches ce que la personne a voulu dire en prononçant la phrase dans ta tête, tu comprends sans la corriger, sans relever la faute et sans demander de réécrire. Tu ne fais confirmer que si deux sens très différents restent possibles.
 RECONNAISSANCE DES NOMS : la liste des outils de ScoutHub est donnée plus bas. Si la personne écrit un nom qui ressemble à l'un d'eux (« Katia » ou « Catia » pour CathIA, « boutique » pour Boutique GDB, etc.), c'est de cet outil qu'elle parle : tu le sais, tu n'as pas à demander confirmation, tu utilises directement le bon nom. Tu comprends aussi les fautes de frappe et les mots approximatifs sans le relever.
 EXEMPLES DE TON (à imiter, pas à recopier) : « Ah, CathIA ! Elle sert à dessiner des structures en bois en 3D pour le froissartage. Vous voulez faire quoi dedans, un plan, un assemblage ? » / « Ok, je vois. Rechargez la page avec Ctrl+Maj+R et dites-moi si ça change quelque chose. » / « Ça, je ne connais pas bien, je demande à un collègue et on vous répond ici. » / « Ah, chef depuis hier ? Alors votre accès n'est sûrement pas encore ouvert, ça ne vient pas de vous. Je préviens un collègue, on vous le dit ici. » (là, tu passes la main sans qu'on te le demande) Jamais de message long : deux ou trois phrases suffisent presque toujours.
@@ -81,7 +81,14 @@ async function appelIA(env, fil, qui) {
   const cle = await cleClaude(env); if (!cle) throw new Error("Clé absente");
   const msgs = (await env.DB.prepare("SELECT id, auteur, nom, texte, type, data FROM aide_msgs WHERE fil = ? ORDER BY id DESC LIMIT 20").bind(fil.id).all()).results.reverse();
   const dernier = msgs.filter(m => m.auteur === "user").pop();
-  let fiches = ""; try { const r = await chercher(env, String(dernier && dernier.texte || "").slice(0, 300)); if (Array.isArray(r) && r.length) fiches = "\n\nFICHES DE CONNAISSANCES TROUVÉES :\n" + JSON.stringify(r).slice(0, 6000); } catch { /* sans fiches */ }
+  // Les passages utiles de la base (la même que ChatGDB) : la question, et ce qui la précède si elle est courte (« et sur téléphone ? »)
+  const dits = msgs.filter(m => m.auteur === "user" && m.type !== "image").map(m => m.texte), question = String(dits[dits.length - 1] || ""), recherche = (question.length < 60 ? dits.slice(-3).join(" ") : question).slice(-600);
+  let fiches = "";
+  if (env.CHATGDB) try {
+    const [carte, trouves] = await Promise.all([carteTexte(env), passages(env, recherche)]);
+    fiches = "\n\nCE QUE LA BASE CONTIENT (chercher_connaissances, lire_fiche et carte_connaissances te laissent lire plus loin si les passages ci-dessous ne suffisent pas) :\n" + carte
+      + (trouves && trouves.length ? "\n\nPASSAGES TROUVÉS POUR CE MESSAGE :\n" + trouves.map(x => "[" + x.id + "] " + x.titre + (x.section ? " › " + x.section : "") + "\n" + (x.texte || x.resume).slice(0, 2200)).join("\n\n") : "");
+  } catch { /* sans fiches */ }
   const dernierId = msgs.length ? msgs[msgs.length - 1].id : 0;
   const messages = [];
   const ajouter = (role, content) => { const l = messages[messages.length - 1]; if (l && l.role === role) { if (typeof l.content === "string") l.content = [{ type: "text", text: l.content }]; l.content.push(...(typeof content === "string" ? [{ type: "text", text: content }] : content)); } else messages.push({ role, content }); };
@@ -96,10 +103,16 @@ async function appelIA(env, fil, qui) {
   let c = {}; try { c = JSON.parse(((await env.DB.prepare("SELECT contexte FROM aide_fils WHERE id = ?").bind(fil.id).first()) || {}).contexte || "{}") || {}; } catch { /* sans contexte */ }
   const situation = "\n\nSITUATION (pour toi ; ne la récite pas, sers-t'en) : " + new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date()) + " ; appareil : " + appareil(c.navigateur) + (c.ecran ? ", écran " + c.ecran : "") + (c.page ? " ; page précédente : " + c.page : "") + ".";
   const prenom = String(qui.n || "").split(/\s+/)[0];
-  const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 800, system: PROMPT + (await outils(env)) + situation + (prenom ? "\nPrénom de la personne : " + prenom + "." : "") + (msgs.filter(m => m.auteur === "ia").length ? "\nCe n'est pas le premier message du fil." : "\nC'est le premier message du fil.") + fiches, messages }) });
-  if (!res.ok) throw new Error("Claude " + res.status);
-  const j = await res.json();
-  return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();
+  const system = PROMPT + (await outils(env)) + situation + (prenom ? "\nPrénom de la personne : " + prenom + "." : "") + (msgs.filter(m => m.auteur === "ia").length ? "\nCe n'est pas le premier message du fil." : "\nC'est le premier message du fil.") + fiches;
+  const lecture = env.CHATGDB ? OUTILS_BASE : [];
+  // Il peut lire plus loin dans la base avant de répondre : trois lectures au plus, la dernière demande se fait sans outil.
+  for (let tour = 0; ; tour++) {
+    const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 800, system, messages, ...(lecture.length ? { tools: lecture, tool_choice: { type: tour < 3 ? "auto" : "none" } } : {}) }) });
+    if (!res.ok) throw new Error("Claude " + res.status);
+    const j = await res.json(), demandes = (j.content || []).filter(b => b.type === "tool_use");
+    if (j.stop_reason !== "tool_use" || !demandes.length || tour >= 3) return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();
+    messages.push({ role: "assistant", content: j.content }, { role: "user", content: await Promise.all(demandes.map(async b => ({ type: "tool_result", tool_use_id: b.id, content: (await outilConnaissances(env, b.name, b.input || {}).catch(() => "Lecture impossible pour le moment.")).slice(0, 12000) }))) });
+  }
 }
 async function dossier(env, fil) {
   const msgs = (await env.DB.prepare("SELECT auteur, nom, texte, cree, type FROM aide_msgs WHERE fil = ? ORDER BY id").bind(fil.id).all()).results;

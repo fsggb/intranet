@@ -26,6 +26,7 @@
     { "binding": "GMAIL_SA_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "GMAIL_SA_KEY" }
   ],
   "vars": {
+    "PREUVE_OBLIGATOIRE": "1",   // demandes sensibles signées par l'appareil (docs/protection-des-donnees.md) ; "0" pour revenir en arrière
     // intranet.fsggb.workers.dev : site de test (nom choisi par l'administrateur, remplace scouthub-vrai-test) —
     // à retirer une fois la migration validée et le vrai portail basculé dessus.
     "ORIGINES": "https://fsggb.github.io,https://intranet.fsggb.workers.dev,https://scoutmaps.pages.dev,https://soleadworks.pages.dev",

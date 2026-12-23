@@ -12,6 +12,7 @@
     { "binding": "GMAIL_SA_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "GMAIL_SA_KEY" }
   ],
   "vars": {
+    "PREUVE_OBLIGATOIRE": "1",   // demandes sensibles signées par l'appareil (docs/protection-des-donnees.md) ; "0" pour revenir en arrière
     // Origines de navigateur autorisées à appeler l'API (portail et sites de la fédération)
     "ORIGINES": "https://fsggb.github.io,https://intranet.fsggb.workers.dev,https://scoutmaps.pages.dev,https://soleadworks.pages.dev",
     "APPS_ORIGINES": "",   // sites extérieurs branchés sur la connexion unifiée (origines complètes, séparées par des virgules) : voir docs/connexion-unifiee.md

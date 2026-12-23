@@ -7,12 +7,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aide · Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons-app/masque-512.png">
+  <meta name="theme-color" content="#000761">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
 </head>
 <body>
   <header class="topbar" id="bar"></header>
   <main class="shell aide-pleine" id="main" hidden>
+    <h1 class="sr-only">Aide</h1>
 
     <section class="gc" id="gc" aria-label="Messagerie du service informatique">
       <aside class="gc-side">
@@ -30,13 +34,14 @@
           <textarea id="aide-texte" rows="1" maxlength="4000" placeholder="Écrire un message…" aria-label="Votre message"></textarea>
           <button class="gc-envoi" type="submit" id="aide-envoi" title="Envoyer" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
         </form>
-        <p class="gc-info">Vos messages ne sont lus que par vous et le service informatique · <a href="mailto:service-informatique@fsggb.fr?subject=Aide%20ScoutHub">service-informatique@fsggb.fr</a></p>
+        <p class="gc-info">Vos messages ne sont lus que par vous et le service informatique. <a href="guide.html">Guide et questions fréquentes</a> · <a href="guide.html#donnees">Vos données</a> · <a href="mailto:service-informatique@fsggb.fr?subject=Aide%20intranet">service-informatique@fsggb.fr</a></p>
       </div>
     </section>
 
   </main>
   <script src="config.js"></script>
   <script src="common.js"></script>
+  <script src="hors-ligne.js"></script>
   <script src="aide.js"></script>
 </body>
 </html>

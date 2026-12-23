@@ -2,7 +2,7 @@
 // (par année puis groupe puis unité, ou par groupe puis unité), fil d'Ariane façon explorateur, fiche détaillée.
 // Chaque personne ne reçoit du serveur QUE les lignes de sa portée (administrateur : tout ; chef de groupe : son groupe ;
 // chef d'unité : son unité). Pendant une simulation (administrateur), le serveur applique la portée de l'adresse simulée.
-// Rien n'est conservé sur l'appareil, sauf la largeur du panneau. Tout est écrit avec textContent.
+// Rien n'est conservé sur l'appareil, sauf la largeur du panneau et, si la personne l'a demandé dans Mon compte > Hors ligne, une copie chiffrée (hors-ligne.js). Tout est écrit avec textContent.
 (async () => {
   "use strict";
   const { $ } = Hub, API = window.SCOUTHUB_DONNEES_API, PAGE = 100, LARGEUR = "scouthub.registre.largeur";
@@ -21,7 +21,7 @@
   const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
   async function api(chemin, corps) {
-    let r; try { r = await fetch(API + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: (typeof Hub.simule === "function" ? Hub.simule() : "") || undefined, feuille, ...corps }), cache: "no-store" }); } catch { throw new Error("Serveur injoignable."); }
+    let r; try { r = await fetch(API + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: (typeof Hub.simule === "function" ? Hub.simule() : "") || undefined, feuille, ...corps }), cache: "no-store" }); } catch { return Hub.hl ? Hub.hl.registre(chemin, { feuille, ...corps }) : (() => { throw Hub.panneReseau(); })(); }
     let o; try { o = await r.json(); } catch { throw new Error("Réponse invalide du serveur."); }
     if (!o.ok) { if (r.status === 401) Hub.toLogin(); throw new Error(o.error && o.error.message || "Erreur."); }
     return o;
@@ -66,7 +66,7 @@
     try { [m, a, l] = await (prechargement || Promise.all([api("/donnees/moi"), api("/donnees/arbre").catch(e => ({ erreur: e })), api("/donnees/lire", { debut: 0, limite: PAGE }).catch(e => ({ erreur: e }))])); prechargement = null; }
     catch (e) { chargementListe(false); return refus(e.message); }
     moi = m; const f = moi.feuilles.find(x => x.nom === feuille);
-    titre = f ? f.titre : "Inscriptions"; $("rg-h1").textContent = titre; document.title = titre + " · ScoutHub";
+    titre = f ? f.titre : "Inscriptions"; $("rg-h1").textContent = titre; document.title = titre + " · Intranet";
     $("rg-portee").textContent = moi.acces === "tout" ? "Tous les groupes" : moi.acces === "groupe" ? "Votre groupe : " + moi.groupe : moi.acces === "unite" ? "Votre unité : " + moi.unite : "";
     if (!f) { chargementListe(false); fil(); return refus(moi.acces === "aucun" ? "Aucune donnée d’inscription ne vous concerne." : "Ces données ne vous concernent pas."); }
     if (a.erreur || l.erreur) { chargementListe(false); return refus((a.erreur || l.erreur).message); }
@@ -101,15 +101,15 @@
     const titreB = el("button", { type: "button", className: "rg-fx-titre" }), majTitre = () => { titreB.textContent = (sec.classList.contains("replie") ? "▸ " : "▾ ") + titreBloc; titreB.setAttribute("aria-expanded", String(!sec.classList.contains("replie"))); };
     if (etatR()) sec.classList.add("replie"); majTitre();
     titreB.onclick = () => { sec.classList.toggle("replie"); try { sessionStorage.setItem(cleR, sec.classList.contains("replie") ? "1" : "0"); } catch {} majTitre(); };
-    const tete = el("div", { className: "rg-fx-tete" }, el("h3", {}, titreB)); sec.append(tete);
+    const tete = el("div", { className: "rg-fx-tete" }, el("h2", {}, titreB)); sec.append(tete);
     if (items.length > 9) {   // longue liste (groupes, unités) : champ de recherche
       const champ = el("input", { type: "search", className: "rg-fx-rech", placeholder: "Chercher…", autocomplete: "off", value: recherches[niv] || "" }); champ.setAttribute("aria-label", "Chercher dans " + titreBloc.toLowerCase());
       champ.oninput = () => { recherches[niv] = champ.value; remplir(); }; sec.append(champ);
     }
-    const boite = el("div", { className: "rg-fx-liste", role: "listbox" }); sec.append(boite);
+    const boite = el("div", { className: "rg-fx-liste", role: "group", ariaLabel: titreBloc }); sec.append(boite);
     const ligne = (v, lib, n, tag) => { const choisi = (sel[niv] || "") === v;
       const b = el("button", { type: "button", className: "rg-fx-ligne" + (choisi ? " choisi" : ""), onclick: () => choisir(avec(niv, choisi ? "" : v)) });
-      b.title = lib; b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(choisi));
+      b.title = lib; b.setAttribute("aria-pressed", String(choisi));
       b.append(el("span", { className: "rg-fx-coche", textContent: choisi ? "✓" : "" }), el("span", { className: "rg-fx-lib", textContent: lib }), ...(tag ? [el("span", { className: "rg-tag", textContent: tag })] : []), el("span", { className: "rg-fx-n", textContent: n.toLocaleString("fr-FR") })); return b; };
     function remplir() {
       boite.textContent = ""; const f = norm(recherches[niv] || "");
@@ -137,10 +137,12 @@
   const corps = $("rg-corps"), poignee = $("rg-poignee");
   const largeur = px => { const max = Math.max(260, corps.clientWidth * 0.6), v = Math.min(max, Math.max(200, px)); corps.style.setProperty("--lateral", v + "px"); try { localStorage.setItem(LARGEUR, String(Math.round(v))); } catch {} };
   try { const v = +localStorage.getItem(LARGEUR); if (v >= 200 && v <= 1200) corps.style.setProperty("--lateral", v + "px"); } catch {}
+  const etatPoignee = () => { const r = $("rg-lateral").getBoundingClientRect().width; poignee.setAttribute("aria-valuemin", "200"); poignee.setAttribute("aria-valuemax", String(Math.round(Math.max(260, corps.clientWidth * 0.6)))); poignee.setAttribute("aria-valuenow", String(Math.round(r) || 260)); };
+  poignee.addEventListener("focus", etatPoignee); etatPoignee();
   poignee.onpointerdown = e => { poignee.setPointerCapture(e.pointerId); poignee.classList.add("actif"); };
   poignee.onpointermove = e => { if (poignee.classList.contains("actif")) largeur(e.clientX - corps.getBoundingClientRect().left); };
   poignee.onpointerup = poignee.onpointercancel = () => poignee.classList.remove("actif");
-  poignee.onkeydown = e => { const l = $("rg-lateral").getBoundingClientRect().width; if (e.key === "ArrowLeft") { largeur(l - 24); e.preventDefault(); } if (e.key === "ArrowRight") { largeur(l + 24); e.preventDefault(); } };
+  poignee.onkeydown = e => { const l = $("rg-lateral").getBoundingClientRect().width; if (e.key === "ArrowLeft") { largeur(l - 24); etatPoignee(); e.preventDefault(); } if (e.key === "ArrowRight") { largeur(l + 24); etatPoignee(); e.preventDefault(); } };
 
   // ---------- liste ----------
   const colonnes = () => { const c = meta.colonnes || [], v = (meta.vue || []).filter(x => !c.length || c.includes(x)); return v.length ? v : c.slice(0, 8); };

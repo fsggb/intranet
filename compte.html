@@ -7,6 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mon compte · Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons-app/masque-512.png">
+  <meta name="theme-color" content="#000761">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
 </head>
@@ -16,7 +19,7 @@
     <h1>Mon compte</h1>
     <p class="muted">Votre identité, vos applications et votre session.</p>
 
-    <div class="atabs" role="tablist" id="c-tabs"><button type="button" role="tab" data-p="profil" aria-selected="true">Profil</button><button type="button" role="tab" data-p="applis" aria-selected="false">Mes applications</button><button type="button" role="tab" data-p="chatgdb" aria-selected="false" id="c-tab-chatgdb" hidden>ChatGDB</button><button type="button" role="tab" data-p="appsaut" aria-selected="false">Sites connectés</button><button type="button" role="tab" data-p="session" aria-selected="false">Session</button></div>
+    <div class="atabs" role="tablist" id="c-tabs"><button type="button" role="tab" data-p="profil" aria-selected="true">Profil</button><button type="button" role="tab" data-p="applis" aria-selected="false">Mes applications</button><button type="button" role="tab" data-p="chatgdb" aria-selected="false" id="c-tab-chatgdb" hidden>ChatGDB</button><button type="button" role="tab" data-p="appsaut" aria-selected="false">Sites connectés</button><button type="button" role="tab" data-p="horsligne" id="c-tab-hl" aria-selected="false" hidden>Hors ligne</button><button type="button" role="tab" data-p="session" aria-selected="false">Session</button></div>
     <section class="panel stack" data-panneau="appsaut" hidden aria-labelledby="aa-titre">
       <h2 id="aa-titre">Sites et applications autorisés</h2>
       <p class="muted">Sites qui peuvent vous reconnaître grâce à votre compte de la fédération. Retirer un accès les déconnecte immédiatement.</p>
@@ -31,7 +34,7 @@
         <div><dt>Profil</dt><dd id="c-role">…</dd></div>
         <div><dt>Ce que vous pouvez faire</dt><dd id="c-droits">…</dd></div>
         <div><dt>Connexion</dt><dd id="c-mode">…</dd></div>
-        <div><dt>Fichiers</dt><dd>Vos fichiers restent sur votre appareil : l’intranet n’en conserve aucune copie.</dd></div>
+        <div><dt>Fichiers</dt><dd>Les fichiers créés avec les applications restent sur votre appareil. Seuls les messages et captures envoyés au service informatique sont conservés (<a href="guide.html#donnees">vos données</a>).</dd></div>
       </dl>
     </section>
 
@@ -42,6 +45,22 @@
       <p class="muted" id="c-aucune" hidden>Aucune application masquée.</p>
     </section>
 
+    <section class="panel stack" data-panneau="horsligne" aria-labelledby="hl-titre" hidden>
+      <h2 id="hl-titre">Utiliser l’intranet sans réseau</h2>
+      <p class="muted">Ce que vous téléchargez ici reste utilisable en camp ou dans le train. Tout se met à jour dès que le réseau revient.</p>
+      <ul class="hl-liste">
+        <li><div><strong>Application sur cet appareil</strong><small id="hl-install-etat">Ajoute l’intranet à votre écran d’accueil ou à votre bureau.</small></div><button type="button" id="hl-installer" class="hl-principal" hidden>Installer</button></li>
+        <li><div><strong>Outils et documentation</strong><small id="hl-portail-etat"></small></div><button type="button" class="ghost" id="hl-portail">Mettre à jour</button></li>
+        <li id="hl-ligne-ins" hidden><div><strong>Mes inscriptions</strong><small id="hl-ins-etat"></small></div><span class="hl-boutons"><button type="button" class="ghost" id="hl-ins">Télécharger</button><button type="button" class="ghost" id="hl-ins-non" hidden>Retirer</button></span></li>
+      </ul>
+      <p class="muted" id="hl-ins-note" hidden>Ces fiches concernent des mineurs : ne les téléchargez que sur un appareil personnel et verrouillé. Elles sont chiffrées, effacées à la déconnexion et au bout de 14 jours sans réseau. Les documents scannés (fiches sanitaires, bulletins) ne sont jamais copiés.</p>
+      <h3>Applications</h3>
+      <p class="muted" id="hl-apps-note">Fichiers volumineux : préférez le Wi-Fi.</p>
+      <ul class="hl-liste" id="hl-apps"></ul>
+      <p class="muted">Restent en ligne : ChatGDB, la Boutique, les outils Google (comptabilité, gestion d’unité) et l’envoi de messages à l’Aide. ScoutMap garde ses propres cartes : téléchargez-les depuis ScoutMap.</p>
+      <p class="hl-message" id="hl-message" role="status"></p>
+    </section>
+
     <section class="panel stack" data-panneau="session" aria-labelledby="out-title" hidden>
       <h2 id="out-title">Session</h2>
       <p class="muted">La session reste ouverte 14 jours sur cet appareil.</p>
@@ -50,7 +69,9 @@
   </main>
   <script src="config.js"></script>
   <script src="common.js"></script>
+  <script src="hors-ligne.js"></script>
   <script src="portail.js"></script>
   <script src="compte.js"></script>
+  <script src="compte-hors-ligne.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 name: Synchroniser les applications
 
 # Toutes les 15 minutes : si une application d'apps.txt a une nouvelle version (nouvelle version publiée ou nouveau commit)
-# par rapport au site publié (mirrors.json), le site ScoutHub est redéployé. Rien ne change : aucun déploiement.
+# par rapport au site publié (mirrors.json), le portail est redéployé. Rien ne change : aucun déploiement.
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          live=$(curl -fsSL "https://fsggb.github.io/ScoutHub/mirrors.json?t=$(date +%s)" || echo '{}')
+          live=$(curl -fsSL "https://fsggb.github.io/${GITHUB_REPOSITORY#*/}/mirrors.json?t=$(date +%s)" || echo '{}')
           now=$(scripts/versions.sh)
           changed=$(jq -rn --argjson a "$live" --argjson b "$now" '[$b | to_entries[] | select(.value != "inconnue" and .value != ($a[.key] // "")) | .key] | join(" ")')
           busy=$(gh run list --workflow pages.yml --limit 5 --json status --jq '[.[] | select(.status != "completed")] | length' || echo 0)

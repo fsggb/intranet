@@ -63,7 +63,7 @@ dialog h2{margin:0 0 8px;color:var(--navy);font-weight:500}.dlg-actions{display:
 .app-tile small.equiv{color:var(--gold-dark);font-size:11px}
 
 /* Outils : pas de grille visible tant que la disposition n'est pas prête (évite le désordre au chargement) */
-#apps.en-attente{visibility:hidden}#apps{animation:apparait .18s ease-out}@keyframes apparait{from{opacity:0}to{opacity:1}}
+
 .app-hide{opacity:.55;width:26px;height:26px;display:grid;place-items:center;line-height:1;font-size:0}.app-tile:hover .app-hide,.app-tile:focus-within .app-hide,.app-hide:hover{opacity:1}
 .app-hide.ferme{opacity:1;color:#b42318;border-color:#b42318}.app-hide:hover{color:#000761;border-color:#000761}
 .apps-barre{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}

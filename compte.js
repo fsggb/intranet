@@ -21,10 +21,10 @@
       });
     } catch (e) { ul.textContent = e.message; }
   };
-  const ouvrirP = p => { panneau(p); if (p === "appsaut") listerApps(); if (p === "chatgdb" && !$("c-cg").src) $("c-cg").src = "/ChatGDB/?integre=1&reglages=1"; };
+  const ouvrirP = p => { panneau(p); const actif = document.querySelector('#c-tabs [data-p="' + p + '"]'); if (actif) actif.parentNode.scrollLeft = Math.max(0, actif.offsetLeft - 60); if (p === "appsaut") listerApps(); if (p === "horsligne") dispatchEvent(new Event("hl-ouvrir")); if (p === "chatgdb" && !$("c-cg").src) $("c-cg").src = "/ChatGDB/?integre=1&reglages=1"; };
   document.querySelectorAll("#c-tabs button").forEach(b => { b.onclick = () => ouvrirP(b.dataset.p); });
   if (Hub.tabs(user).some(t => /chatgdb/i.test(t[2] || ""))) $("c-tab-chatgdb").hidden = false;
-  ouvrirP(location.hash === "#mes-applications" || location.hash === "#applis" ? "applis" : location.hash === "#session" ? "session" : location.hash === "#chatgdb" && !$("c-tab-chatgdb").hidden ? "chatgdb" : "profil");
+  ouvrirP(location.hash === "#mes-applications" || location.hash === "#applis" ? "applis" : location.hash === "#horsligne" && Hub.hl ? "horsligne" : location.hash === "#session" ? "session" : location.hash === "#chatgdb" && !$("c-tab-chatgdb").hidden ? "chatgdb" : "profil");
   { const n = Hub.noticePartage(Hub.user || Hub.cachedUser()); const m = $("main"); if (n && m) m.prepend(n); }
   $("changer").onclick = () => Hub.logout(true);
   const DROITS = { adherent: "Consulter les outils ouverts aux membres et la documentation de votre profil.", parent: "Consulter les outils ouverts aux membres et la documentation de votre profil.",
@@ -41,7 +41,7 @@
     $("c-aucune").hidden = apps.length > 0;
     apps.forEach(a => {
       const li = document.createElement("li");
-      const logo = Object.assign(document.createElement("img"), { alt: "", className: "c-logo", loading: "lazy" }); logo.src = /^(assets|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png"; logo.onerror = () => { logo.src = "assets/fsggb.png"; };
+      const logo = Object.assign(document.createElement("img"), { alt: "", className: "c-logo", loading: "lazy" }); logo.onerror = () => { logo.onerror = null; logo.src = "assets/fsggb.png"; }; Hub.poserImage(logo, /^(assets|images\/|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png");
       li.append(logo, Object.assign(document.createElement("span"), { textContent: a.nom }));
       const btn = Object.assign(document.createElement("button"), { type: "button", className: "ghost small", textContent: "Remettre" });
       btn.onclick = () => { Hub.toggleMasquePerso(a.id); renderMasquees(); };

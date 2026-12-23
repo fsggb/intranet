@@ -1,3 +1,4 @@
+import { verifierHumain, MSG_ROBOT } from "./robots.js";
 // ===== Identité et sessions : remplace les actions google / codeDemander / codeVerifier / session / me / logout /
 //       adminList / adminSetRole / adminDelete de l'ancien backend/Code.gs (Apps Script + PropertiesService).
 // Toutes les routes sont sous /auth/* et NE PASSENT PAS par le jeton signé par Apps Script (verifierJeton) : elles
@@ -136,6 +137,17 @@ async function profilVue(env, email) {
   let u = await effectif(env, email);
   if (!u) { const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first(); u = h ? { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id, fsggb: 1 } : { email, role: "adherent", fsggb: estFsggb(env, email) ? 1 : 0 }; }
   return { role: normRole(u.role), membre: u.fsggb === undefined ? true : !!u.fsggb, groupe_id: u.groupe_id || null, unite_id: u.unite_id || null };
+}
+// Colonne « Visibilité » / « Visible » de la feuille : une seule règle pour tous les onglets. « Public » = tout le monde ; « All » = toute personne
+// connectée ; « Chefs », « Chefs de groupe », « Equipe nationale » = ce rôle et au-dessus ; sinon le nom d'un groupe ou d'une unité (virgule = ou).
+async function regleVisible(env, u, invite) {
+  const role = normRole(u.role), membre = u.fsggb === undefined ? (u.membre === undefined ? true : !!u.membre) : !!u.fsggb, rang = ROLES.indexOf(role);
+  if (role === "admin") return () => true;
+  const g = u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null;
+  const un = u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
+  const miens = new Set([g && slug(g.nom), un && slug(un.nom)].filter(Boolean)), MIN = { "equipe-nationale": "equipe_nationale", chefs: "chef_unite", "chefs-de-groupe": "chef_groupe" };
+  return v => String(v || "").split(/[,;]/).map(x => slug(x.trim())).filter(Boolean)   // case vide : jamais montré par défaut
+    .some(k => k === "public" ? true : invite || k === "admin" ? false : k === "all" ? true : MIN[k] ? membre && rang >= ROLES.indexOf(MIN[k]) : miens.has(k));
 }
 // Public d'une entrée : liste de jetons « all », « chef_unite » (ce rôle ET au-dessus), « chef_groupe », « equipe_nationale »,
 // « admin », « g:<groupe> », « u:<unité> ». Toujours réservé aux membres de la fédération (@fsggb.fr).
@@ -285,6 +297,10 @@ export async function lireFeuille(env, sub, plage) {
   try { await caches.default.put(cle, new Response(JSON.stringify(v), { headers: { "cache-control": "public, max-age=180" } })); } catch {}
   return v;
 }
+// Onglet facultatif (absent de la feuille d'origine) : vide s'il n'existe pas, et l'absence est retenue 60 s pour ne pas redemander à chaque page.
+async function feuilleFacultative(env, plage) {
+  try { return await lireFeuille(env, "", plage); } catch { memoFeuilles.set(plage, { v: [], exp: Date.now() + 60000 }); return []; }
+}
 // ---------- écriture dans la feuille (compte de service ÉDITEUR requis) ----------
 async function oublierFeuilles(env, plages) {
   for (const p of plages) { memoFeuilles.delete(p); try { await caches.default.delete(new Request("https://feuille.interne/" + encodeURIComponent((env.CLASSEUR_ID || CLASSEUR_PAR_DEFAUT) + "|" + p))); } catch {} }
@@ -293,7 +309,7 @@ async function appelSheets(env, chemin, corps, methode = "POST") {
   const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/spreadsheets", "");
   const res = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + (env.CLASSEUR_ID || CLASSEUR_PAR_DEFAUT) + chemin, { method: methode, headers: { authorization: "Bearer " + jeton, "content-type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined });
   const j = await res.json().catch(() => ({}));
-  if (res.status === 403) throw new Erreur("LECTURE_SEULE", 403);
+  if (res.status === 403) throw Object.assign(new Erreur(MSG_LECTURE_SEULE, 403), { lectureSeule: true });
   if (!res.ok) throw new Erreur("Écriture dans la feuille refusée : " + (j.error?.message || res.status), 502);
   return j;
 }
@@ -343,7 +359,7 @@ async function ajouterFeuille(env, plage, ligne, plagesAOublier) {
   await appelSheets(env, "/values/" + encodeURIComponent(plage) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { values: [ligne] });
   await oublierFeuilles(env, plagesAOublier || []);
 }
-const MSG_LECTURE_SEULE = "Enregistré sur le serveur, mais pas dans la feuille : partagez le classeur en « Éditeur » avec le compte de service du serveur (intranet-general-serveur@intranet-general.iam.gserviceaccount.com) pour que les modifications y soient répercutées.";
+const MSG_LECTURE_SEULE = "Non enregistré : la feuille est la seule source de l'intranet et le serveur n'a pas le droit d'y écrire. Modifiez-la directement, ou partagez le classeur en « Éditeur » avec le compte de service (intranet-general-serveur@intranet-general.iam.gserviceaccount.com).";
 async function lireFeuilleBrut(env, sub, plage) {
   const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/spreadsheets.readonly", sub);
   const res = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + (env.CLASSEUR_ID || CLASSEUR_PAR_DEFAUT) + "/values/" + encodeURIComponent(plage), { headers: { authorization: "Bearer " + jeton } });
@@ -352,7 +368,7 @@ async function lireFeuilleBrut(env, sub, plage) {
   return j.values || [];
 }
 export async function envoyerMail(env, destinataire, sujet, corps) {
-  const message = ["From: ScoutHub FSGGB <" + env.GMAIL_SENDER + ">", "To: " + destinataire, "Subject: =?utf-8?B?" + btoa(unescape(encodeURIComponent(sujet))) + "?=", "Content-Type: text/plain; charset=utf-8", "", corps].join("\r\n");
+  const message = ["From: Intranet FSGGB <" + env.GMAIL_SENDER + ">", "To: " + destinataire, "Subject: =?utf-8?B?" + btoa(unescape(encodeURIComponent(sujet))) + "?=", "Content-Type: text/plain; charset=utf-8", "", corps].join("\r\n");
   const jeton = await jetonGmail(env);
   const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/" + encodeURIComponent(env.GMAIL_SENDER) + "/messages/send", {
     method: "POST", headers: { authorization: "Bearer " + jeton, "content-type": "application/json" }, body: JSON.stringify({ raw: b64url(enc.encode(message)) })
@@ -360,13 +376,13 @@ export async function envoyerMail(env, destinataire, sujet, corps) {
   if (!res.ok) throw new Erreur("L'envoi a échoué (" + res.status + ").", 502);
 }
 async function envoyerCode(env, email, code) {
-  await envoyerMail(env, email, "Votre code de connexion ScoutHub : " + code,
-    "Votre code de connexion ScoutHub : " + code + "\n\nIl est valable 10 minutes et ne sert qu'une fois.\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
+  await envoyerMail(env, email, "Votre code de connexion à l'intranet FSGGB : " + code,
+    "Votre code de connexion à l'intranet FSGGB : " + code + "\n\nIl est valable 10 minutes et ne sert qu'une fois.\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }
 async function envoyerLienMagique(env, email, token) {
   const lien = (env.SITE_RETOUR || "https://intranet.fsggb.workers.dev/") + "?lien=" + encodeURIComponent(token);
-  await envoyerMail(env, email, "Votre lien de connexion ScoutHub",
-    "Cliquez sur ce lien pour vous connecter à ScoutHub (valable 15 minutes, usage unique) :\n" + lien + "\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
+  await envoyerMail(env, email, "Votre lien de connexion à l'intranet FSGGB",
+    "Cliquez sur ce lien pour vous connecter à l'intranet (valable 15 minutes, usage unique) :\n" + lien + "\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }
 
 // ---------- quota et anti-abus (D1 remplace CacheService + PropertiesService du compteur journalier) ----------
@@ -402,6 +418,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const email = cleanEmail(r.email);
       if (!email) throw new Erreur("Adresse e-mail invalide.");   // n'importe quelle adresse : le code prouve qu'elle appartient à la personne (accès membre ; les droits de chef viennent de la feuille)
       if (await adminGoogleSeul(env, email)) throw new Erreur("Les comptes administrateur se connectent uniquement avec Google.");
+      if (!(await verifierHumain(env, req, r.humain))) throw new Erreur(MSG_ROBOT, 403);
       await purgerCodesExpires(env);
       const existant = await env.DB.prepare("SELECT * FROM login_codes WHERE email = ?1").bind(email).first();
       const maintenant = Date.now();
@@ -599,45 +616,27 @@ export async function authRoute(req, env, url, json, erreur) {
       let u = invite ? { email: "", role: "adherent", fsggb: 0 } : await effectif(env, email);
       if (!u && r.comme) { const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first(); if (h) u = { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id, fsggb: 1 }; }
       if (!u) throw new Erreur("Adresse inconnue.", 404);
-      const role = normRole(u.role), membre = u.fsggb === undefined ? true : !!u.fsggb, admin = role === "admin";
-      const g = u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null;
-      const un = u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
-      const miens = new Set([g && slug(g.nom), un && slug(un.nom)].filter(Boolean));
-      const visible = v => {
-        if (admin) return true;
-        const vals = String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean);
-        if (!vals.length) return false;   // visibilité vide : jamais montré par défaut
-        return vals.some(x => { const k = slug(x); return k === "public" ? true : invite ? false : k === "all" ? true : k === "equipe-nationale" ? ROLES.indexOf(role) >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); });
-      };
+      const admin = normRole(u.role) === "admin", visible = await regleVisible(env, u, invite);
       // La feuille « Outils » pilote la grille : A nom, B description, C image, D lien, E visibilité, F section, G ordre, H masqué,
       // I clé, J options (featured, crop). La feuille « Sections » donne l'ordre et la rangée des sections.
       const lignes = await lireFeuille(env, "", PLAGE_OUTILS);
-      let feuilleSections = []; try { feuilleSections = await lireFeuille(env, "", PLAGE_SECTIONS); } catch {}
+      const feuilleSections = await feuilleFacultative(env, PLAGE_SECTIONS);
       const lien = l => /^https?:\/\//i.test(l) ? l : /^(?![a-z][a-z0-9+.-]*:)[\w.\/-]+(\?[\w=&%.\/-]*)?$/i.test(l) ? l : (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(l) ? "https://" + l : "");
-      const piloteFeuille = lignes.some(l => String(l[5] || "").trim());
-      // Feuille « Outils » pilote : seules les modifications en attente d'écriture dans la feuille (table dispo_attente) s'y superposent.
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS dispo_attente (cle TEXT PRIMARY KEY, nom TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', section TEXT NOT NULL DEFAULT '', ordre INTEGER)").run();
-      const dispo = new Map((await env.DB.prepare("SELECT cle, nom, description, section, ordre FROM " + (piloteFeuille ? "dispo_attente" : "disposition")).all()).results.map(d => [d.cle, d]));
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS outil_modifs (cle TEXT PRIMARY KEY, nom TEXT, description TEXT, url TEXT, image TEXT, publique TEXT, masque INTEGER NOT NULL DEFAULT 0, maj INTEGER NOT NULL)").run();
-      const modifs = new Map((await env.DB.prepare("SELECT * FROM outil_modifs").all()).results.map(m => [m.cle, m]));
       const cleDe = l => /^o:[a-z0-9-]{1,100}$/.test(String(l[8] || "").trim()) ? String(l[8]).trim() : "o:" + slug(l[0]);
       const oui = v => /^(1|oui|x|true|vrai|yes)$/i.test(String(v || "").trim());
-      for (const l of lignes) { const m = modifs.get(cleDe(l)); if (m) { if (m.url) l[3] = m.url; if (m.image) l[2] = m.image; if (m.publique) l[4] = m.publique; if (m.nom) l[0] = m.nom; if (m.description) l[1] = m.description; if (m.masque) l[7] = "1"; } }
-      const pilote = lignes.some(l => String(l[5] || "").trim());
-      const outils = lignes.filter(l => l[0] && lien(String(l[3] || "").trim()) && visible(l[4]) && (admin || !oui(l[7])))
-        .map(l => {
-          const cle = cleDe(l), d = dispo.get(cle), opts = String(l[9] || "").toLowerCase();
-          const titreSec = String(l[5] || "").trim(), secId = titreSec ? slug(titreSec) : "";
-          const rel = !/^https?:\/\//i.test(String(l[3]).trim()) && lien(String(l[3]).trim()) === String(l[3]).trim();
-          return { cle, nom: (d && d.nom) || String(l[0]).trim(), desc: (d && d.description) || l[1] || "", lien: lien(String(l[3]).trim()), image: String(l[2] || "").trim().slice(0, 300),
-            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), fede: /fede/.test(opts) || /^fede$/i.test(String(l[10] || "").trim()), fsspx: /fsspx/.test(opts) || /^fsspx$/i.test(String(l[10] || "").trim()), vignette: String(l[10] || "").trim().slice(0, 200), defaut: /defaut/.test(opts), local: rel,
-            section: (d && d.section) || secId, sectionTitre: titreSec, ordre: d && d.ordre !== null && d.ordre !== undefined ? d.ordre : (parseInt(l[6], 10) || 0) };
+      // La feuille est la SEULE source : rien n'est ajouté, modifié ou masqué par ailleurs. Seules les colonnes A à E (nom, description, image, lien,
+      // visibilité) sont nécessaires ; sans section, tout est sous « Outils » ; sans ordre, c'est l'ordre des lignes (feuille d'origine de l'AppSheet).
+      const outils = lignes.map((l, i) => ({ l, i })).filter(({ l }) => l[0] && lien(String(l[3] || "").trim()) && visible(l[4]) && (admin || !oui(l[7])))
+        .map(({ l, i }) => {
+          const opts = String(l[9] || "").toLowerCase(), titreSec = String(l[5] || "").trim() || "Outils", adresse = lien(String(l[3]).trim());
+          return { cle: cleDe(l), nom: String(l[0]).trim(), desc: String(l[1] || "").trim(), lien: adresse, image: String(l[2] || "").trim().slice(0, 300),
+            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), fede: /fede/.test(opts) || /^fede$/i.test(String(l[10] || "").trim()), fsspx: /fsspx/.test(opts) || /^fsspx$/i.test(String(l[10] || "").trim()), vignette: String(l[10] || "").trim().slice(0, 200), defaut: /defaut/.test(opts), local: !/^https?:\/\//i.test(adresse),
+            section: slug(titreSec), sectionTitre: titreSec, ordre: parseInt(l[6], 10) || i + 1, visibilite: admin ? String(l[4] || "").trim().slice(0, 200) : undefined };
         });
       const layout = { sections: [], apps: [] };
       feuilleSections.filter(x => x[0]).forEach((x, i) => layout.sections.push({ id: slug(x[0]), titre: String(x[0]).trim(), ligne: String(x[2] || "").trim() || "r-" + slug(x[0]), ordre: parseInt(x[1], 10) || i + 1 }));
-      for (const o of outils) if (o.sectionTitre && !layout.sections.some(x => x.id === slug(o.sectionTitre))) layout.sections.push({ id: slug(o.sectionTitre), titre: o.sectionTitre, ligne: "r-" + slug(o.sectionTitre), ordre: 99 });
-      for (const [cle, d] of dispo) { const x = layout.sections.find(y => y.id === cle.slice(2)); if (cle.startsWith("s:")) { if (x) { x.titre = d.nom || x.titre; x.ligne = d.section || x.ligne; x.ordre = d.ordre; } else if (!pilote) layout.sections.push({ id: cle.slice(2), titre: d.nom, ligne: d.section, ordre: d.ordre }); } else if (cle.startsWith("a:") && !pilote) layout.apps.push({ id: cle.slice(2), nom: d.nom, desc: d.description, section: d.section, ordre: d.ordre }); }
-      return json(200, { ok: true, outils, layout, pilote });
+      for (const o of outils) if (!layout.sections.some(x => x.id === o.section)) layout.sections.push({ id: o.section, titre: o.sectionTitre, ligne: "r-" + o.section, ordre: 99 });
+      return json(200, { ok: true, outils, layout, pilote: true });
     }
     // ---- Portée de lecture des données du registre (appelé par le Worker « donnees ») ----
     // Renvoie ce que la personne a le droit de voir : administrateur des données (DONNEES_ADMINS) = tout ; chef de groupe =
@@ -684,7 +683,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const p = await profilVue(env, r.comme ? cleanEmail(r.comme) : reel);
       const admin = !r.comme && p.role === "admin";
       const { results } = await env.DB.prepare("SELECT id, nom, description, url, audience FROM entrees WHERE section = ?1 ORDER BY nom").bind(section).all();
-      const vues = results.filter(e => admin || audienceVisible(p, e.audience));
+      const vues = results.filter(e => admin || (section !== "outils" && audienceVisible(p, e.audience)));   // applications : seule la feuille « Outils » compte ; une ancienne fiche restée en base n'est montrée qu'à l'administrateur, signalée
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS dispo_attente (cle TEXT PRIMARY KEY, nom TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', section TEXT NOT NULL DEFAULT '', ordre INTEGER)").run();
       const dispo = new Map((await env.DB.prepare("SELECT cle, section, ordre FROM disposition UNION ALL SELECT cle, section, ordre FROM dispo_attente").all()).results.map(d => [d.cle, d]));
       const pos = e => { const d = dispo.get("e:" + e.id); return { cle: "e:" + e.id, section: d ? d.section : "", ordre: d ? d.ordre : null }; };
@@ -707,9 +706,8 @@ export async function authRoute(req, env, url, json, erreur) {
         if (a.startsWith("u:") && await env.DB.prepare("SELECT 1 FROM unites WHERE id = ?1").bind(a.slice(2)).first()) continue;
         throw new Erreur("Public inconnu : " + a.slice(0, 40));
       }
-      // Nouvelle application : elle est ajoutée à la feuille « Outils » (la feuille pilote la grille) ; sinon, secours : base du serveur.
+      // Nouvelle application : elle est ajoutée à la feuille « Outils » (la feuille est la seule source de la grille).
       if (section === "outils" && !r.id) {
-        try {
           const NOMS = { all: "All", chef_unite: "Chefs", chef_groupe: "Chefs de groupe", equipe_nationale: "Equipe nationale", admin: "Admin" };
           const vis = [];
           for (const a of aud) {
@@ -723,7 +721,6 @@ export async function authRoute(req, env, url, json, erreur) {
           const ordre = Math.max(0, ...brut.filter(l => String(l[5] || "").trim() === titre).map(l => parseInt(l[6], 10) || 0)) + 1;
           await ajouterFeuille(env, "Outils!A:J", [nom, desc, String(r.image || "").trim().slice(0, 300), lien, vis.join(", ") || "All", titre, ordre, "", cle, ""], [PLAGE_OUTILS]);
           return json(200, { ok: true, id: cle.slice(2), cle });
-        } catch (e) { if (!(e instanceof Erreur) || e.message !== "LECTURE_SEULE") throw e; }
       }
       const id = /^[a-z0-9-]{3,80}$/.test(String(r.id || "")) && await env.DB.prepare("SELECT 1 FROM entrees WHERE id = ?1").bind(r.id).first() ? r.id : (slug(nom) || "entree") + "-" + (await sha256(crypto.randomUUID())).slice(0, 6);
       await env.DB.prepare("INSERT INTO entrees (id, section, nom, description, url, audience, maj) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET section = excluded.section, nom = excluded.nom, description = excluded.description, url = excluded.url, audience = excluded.audience, maj = excluded.maj")
@@ -737,44 +734,31 @@ export async function authRoute(req, env, url, json, erreur) {
       await requireAdmin(env, r.token);
       const items = Array.isArray(r.items) ? r.items.slice(0, 300) : [];
       await journaliserAction(env, await sessionEmail(env, r.token), "disposition", { n: items.length });
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS dispo_attente (cle TEXT PRIMARY KEY, nom TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', section TEXT NOT NULL DEFAULT '', ordre INTEGER)").run();
-      const lot = [];
       for (const it of items) {
-        const cle = String(it.cle || ""); if (!/^[oeas]:[a-z0-9-]{1,100}$/.test(cle)) throw new Erreur("Outil inconnu : " + cle.slice(0, 40));
+        if (!/^[oeas]:[a-z0-9-]{1,100}$/.test(String(it.cle || ""))) throw new Erreur("Outil inconnu : " + String(it.cle || "").slice(0, 40));
         const sec = String(it.section || "").slice(0, 60); if (sec && !/^[a-z0-9-]{1,60}$/.test(sec)) throw new Erreur("Section invalide.");
-        const nomLibre = cle.startsWith("o:") || cle.startsWith("a:") || cle.startsWith("s:");
-        lot.push(env.DB.prepare("INSERT INTO dispo_attente (cle, nom, description, section, ordre) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(cle) DO UPDATE SET nom = excluded.nom, description = excluded.description, section = excluded.section, ordre = excluded.ordre")
-          .bind(cle, nomLibre ? String(it.nom || "").trim().slice(0, 60) : "", (cle.startsWith("o:") || cle.startsWith("a:")) ? String(it.description || "").trim().slice(0, 200) : "", sec, Math.max(0, Math.min(999, parseInt(it.ordre, 10) || 0))));
       }
-      for (const c of (Array.isArray(r.supprimer) ? r.supprimer.slice(0, 50) : [])) if (/^s:[a-z0-9-]{1,60}$/.test(String(c))) lot.push(env.DB.prepare("DELETE FROM dispo_attente WHERE cle = ?1").bind(String(c)));
-      if (lot.length) await env.DB.batch(lot);
-      // Répercussion dans la feuille (sections, ordre, noms) ; si elle n'est pas modifiable, la disposition reste gardée sur le serveur.
-      let avertissement;
-      try {
-        const titres = new Map(items.filter(it => String(it.cle).startsWith("s:")).map(it => [String(it.cle).slice(2), String(it.nom || "").trim()]));
-        const rangs = new Map();
-        const secs = items.filter(it => String(it.cle).startsWith("s:")).sort((x, y) => (+x.ordre || 0) - (+y.ordre || 0));
-        secs.forEach(it => { if (!rangs.has(it.section)) rangs.set(it.section, "r" + (rangs.size + 1)); });
-        const brut = await lireFeuilleBrut(env, "", PLAGE_OUTILS), data = [];
-        for (const it of items) {
-          const cle = String(it.cle); if (!cle.startsWith("o:")) continue;
-          const i = brut.findIndex(l => (/^o:/.test(String(l[8] || "").trim()) ? String(l[8]).trim() : "o:" + slug(l[0])) === cle); if (i < 0) continue;
-          const n = i + 2, l = brut[i];
-          data.push({ range: "Outils!A" + n + ":B" + n, values: [[String(it.nom || l[0] || "").trim(), String(it.description !== undefined ? it.description : l[1] || "").trim()]] });
-          data.push({ range: "Outils!F" + n + ":G" + n, values: [[titres.get(String(it.section)) || l[5] || "", Math.max(0, Math.min(999, parseInt(it.ordre, 10) || 0)) + 1]] });
-        }
-        if (secs.length) {   // on réécrit la plage en la complétant de lignes vides : jamais d'effacement avant l'écriture
-          let avant = 0; try { avant = (await lireFeuilleBrut(env, "", PLAGE_SECTIONS)).length; } catch {}
-          const lignes = secs.map((it, k) => [String(it.nom || "").trim(), k + 1, rangs.get(it.section)]);
-          while (lignes.length < avant) lignes.push(["", "", ""]);
-          data.push({ range: "Sections!A2:C" + (lignes.length + 1), values: lignes });
-        }
-        if (data.length) {
-          await ecrireFeuille(env, data, [PLAGE_OUTILS, PLAGE_SECTIONS]);
-          await env.DB.prepare("DELETE FROM dispo_attente").run();
-        }
-      } catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") avertissement = MSG_LECTURE_SEULE; else console.log("disposer feuille: " + (e && e.message)); }
-      return json(200, { ok: true, n: lot.length, avertissement });
+      // Écriture dans la feuille (sections, ordre, noms), seule source de la disposition ; si elle est refusée, rien n'est gardé et l'erreur est dite.
+      const titres = new Map(items.filter(it => String(it.cle).startsWith("s:")).map(it => [String(it.cle).slice(2), String(it.nom || "").trim()]));
+      const rangs = new Map();
+      const secs = items.filter(it => String(it.cle).startsWith("s:")).sort((x, y) => (+x.ordre || 0) - (+y.ordre || 0));
+      secs.forEach(it => { if (!rangs.has(it.section)) rangs.set(it.section, "r" + (rangs.size + 1)); });
+      const brut = await lireFeuilleBrut(env, "", PLAGE_OUTILS), data = [];
+      for (const it of items) {
+        const cle = String(it.cle); if (!cle.startsWith("o:")) continue;
+        const i = brut.findIndex(l => (/^o:/.test(String(l[8] || "").trim()) ? String(l[8]).trim() : "o:" + slug(l[0])) === cle); if (i < 0) continue;
+        const n = i + 2, l = brut[i];
+        data.push({ range: "Outils!A" + n + ":B" + n, values: [[String(it.nom || l[0] || "").trim(), String(it.description !== undefined ? it.description : l[1] || "").trim()]] });
+        data.push({ range: "Outils!F" + n + ":G" + n, values: [[titres.get(String(it.section)) || l[5] || "", Math.max(0, Math.min(999, parseInt(it.ordre, 10) || 0)) + 1]] });
+      }
+      if (secs.length) {   // on réécrit la plage en la complétant de lignes vides : jamais d'effacement avant l'écriture
+        let avant = 0; try { avant = (await lireFeuilleBrut(env, "", PLAGE_SECTIONS)).length; } catch {}
+        const lignes = secs.map((it, k) => [String(it.nom || "").trim(), k + 1, rangs.get(it.section)]);
+        while (lignes.length < avant) lignes.push(["", "", ""]);
+        data.push({ range: "Sections!A2:C" + (lignes.length + 1), values: lignes });
+      }
+      if (data.length) await ecrireFeuille(env, data, [PLAGE_OUTILS, PLAGE_SECTIONS]);
+      return json(200, { ok: true, n: items.length });
     }
     // Contenu d'une rubrique de Documentation, DÉJÀ FILTRÉ selon la personne (rôle, groupe, unité). Simulation : admin seulement.
     if (url.pathname === "/auth/rubrique") {
@@ -838,7 +822,7 @@ export async function authRoute(req, env, url, json, erreur) {
         if (rows.some(x => x.mail === mail && (role !== "admin" || (!x.groupe && !x.unite)))) throw new Erreur("Cette adresse est déjà dans votre liste (retirez-la d'abord pour changer la date).");
         let fin = null; if (r.expire) { fin = dateFin(String(r.expire)); if (!fin || fin < Date.now() || fin > Date.now() + 400 * 86400000) throw new Erreur("Date de fin invalide (dans le futur, un an au plus)."); }
                 try { await ajouterFeuille(env, "'Partage aux assistants'!A:G", [new Date().toLocaleDateString("fr-FR"), gnom, unom, mail, String(r.nom || "").trim().slice(0, 60), String(r.prenom || "").trim().slice(0, 60), fin ? fr(fin) : ""], [PLAGE_ASSISTANTS]); }
-        catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur ne peut pas écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
+        catch (e) { if (e.lectureSeule) throw new Erreur("Le serveur ne peut pas écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
         const ex = await env.DB.prepare("SELECT role FROM habilitations WHERE email = ?1").bind(mail).first();
         if (!ex || ROLES.indexOf(roleDonne) > ROLES.indexOf(ex.role)) await env.DB.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'partage') ON CONFLICT(email) DO UPDATE SET role = excluded.role, groupe_id = excluded.groupe_id, unite_id = excluded.unite_id, maj = excluded.maj, expire = excluded.expire, source = 'partage'").bind(mail, roleDonne, u.groupe_id || null, roleDonne === "chef_unite" ? (u.unite_id || null) : null, Date.now(), fin).run();
         await journaliserAction(env, reel, "partage+", { mail, jusqu_au: fin ? fr(fin) : "sans limite" });
@@ -1002,7 +986,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const actuel = String(((await lireFeuilleBrut(env, "", plage))[0] || [])[0] || "").trim();
       if (r.ancien !== undefined && actuel !== String(r.ancien).trim()) throw new Erreur("La feuille a changé depuis l'affichage : rechargez la page.", 409);
       try { await ecrireFeuille(env, [{ range: plage, values: [[valeur]] }], ["'" + def.feuille + "'!" + def.plage]); }
-      catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur n'a pas le droit d'écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
+      catch (e) { if (e.lectureSeule) throw new Erreur("Le serveur n'a pas le droit d'écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
       await journaliserAction(env, email, "cellule", { rubrique: r.rubrique, ligne: n, colonne: r.colonne, avant: actuel.slice(0, 80), apres: valeur.slice(0, 80) });
       return json(200, { ok: true });
     }
@@ -1017,7 +1001,7 @@ export async function authRoute(req, env, url, json, erreur) {
       if (!ligne.some(x => x)) throw new Erreur("Remplissez au moins un champ.");
       const lettre = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[def.cols.length - 1];
       try { await ajouterFeuille(env, "'" + def.feuille + "'!A:" + lettre, ligne, ["'" + def.feuille + "'!" + def.plage]); }
-      catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur n'a pas le droit d'écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
+      catch (e) { if (e.lectureSeule) throw new Erreur("Le serveur n'a pas le droit d'écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
       await journaliserAction(env, email, "ligne+", { rubrique: r.rubrique, titre: ligne[def.cols.indexOf("titre") >= 0 ? def.cols.indexOf("titre") : 0] });
       return json(200, { ok: true });
     }
@@ -1028,9 +1012,7 @@ export async function authRoute(req, env, url, json, erreur) {
       return json(200, { ok: true, actions: results });
     }
     if (url.pathname === "/auth/textes") {
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS textes (orig TEXT PRIMARY KEY, valeur TEXT NOT NULL, maj INTEGER NOT NULL)").run();
-      const m = new Map(); try { (await lireFeuille(env, "", PLAGE_TEXTES)).forEach(l => { if (l[0] && l[1]) m.set(String(l[0]).trim(), String(l[1]).trim()); }); } catch {}
-      (await env.DB.prepare("SELECT orig, valeur FROM textes LIMIT 3000").all()).results.forEach(t => m.set(t.orig, t.valeur));   // modifications en attente d'écriture dans la feuille
+      const m = new Map(); try { (await feuilleFacultative(env, PLAGE_TEXTES)).forEach(l => { if (l[0] && l[1]) m.set(String(l[0]).trim(), String(l[1]).trim()); }); } catch {}
       return json(200, { ok: true, textes: [...m].map(([orig, valeur]) => ({ orig, valeur })) });
     }
     if (url.pathname === "/auth/textes/ecrire") {
@@ -1039,24 +1021,15 @@ export async function authRoute(req, env, url, json, erreur) {
       const orig = String(r.orig || "").trim().slice(0, 400), valeur = String(r.valeur || "").trim().slice(0, 800);
       if (!orig) throw new Erreur("Texte d'origine manquant.");
       await journaliserAction(env, await sessionEmail(env, r.token), "texte", { orig, valeur });
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS textes (orig TEXT PRIMARY KEY, valeur TEXT NOT NULL, maj INTEGER NOT NULL)").run();
       const effacer = !valeur || valeur === orig;
-      try {
-        const brut = await lireFeuilleBrut(env, "", PLAGE_TEXTES), i = brut.findIndex(l => String(l[0] || "").trim() === orig);
-        if (i >= 0) await ecrireFeuille(env, [{ range: "Textes!A" + (i + 2) + ":B" + (i + 2), values: [effacer ? ["", ""] : [orig, valeur]] }], [PLAGE_TEXTES]);
-        else if (!effacer) await ajouterFeuille(env, "Textes!A:B", [orig, valeur], [PLAGE_TEXTES]);
-        await env.DB.prepare("DELETE FROM textes WHERE orig = ?1").bind(orig).run();
-        return json(200, { ok: true });
-      } catch (e) {
-        if (!(e instanceof Erreur) || e.message !== "LECTURE_SEULE") throw e;
-        if (effacer) await env.DB.prepare("DELETE FROM textes WHERE orig = ?1").bind(orig).run();
-        else await env.DB.prepare("INSERT INTO textes (orig, valeur, maj) VALUES (?1, ?2, ?3) ON CONFLICT(orig) DO UPDATE SET valeur = excluded.valeur, maj = excluded.maj").bind(orig, valeur, Date.now()).run();
-        return json(200, { ok: true, provisoire: true, avertissement: MSG_LECTURE_SEULE });
-      }
+      const brut = await lireFeuilleBrut(env, "", PLAGE_TEXTES), i = brut.findIndex(l => String(l[0] || "").trim() === orig);
+      if (i >= 0) await ecrireFeuille(env, [{ range: "Textes!A" + (i + 2) + ":B" + (i + 2), values: [effacer ? ["", ""] : [orig, valeur]] }], [PLAGE_TEXTES]);
+      else if (!effacer) await ajouterFeuille(env, "Textes!A:B", [orig, valeur], [PLAGE_TEXTES]);
+      return json(200, { ok: true });
     }
     // Modification complète d'un outil par l'administrateur : nom, description, adresse, image, public, masquage.
-    // Outil de la feuille « Outils » (o:…) : écrit dans la feuille elle-même (elle pilote la grille) ; si le serveur n'a pas le droit d'y écrire, la
-    // modification est gardée à part (elle s'applique quand même) et l'administrateur en est averti. Outil ajouté (e:…) : sa fiche est mise à jour.
+    // Outil de la feuille « Outils » (o:…) : écrit dans la feuille elle-même (elle pilote la grille); si le serveur n'a pas le
+    // droit d'y écrire, rien n'est gardé et l'administrateur en est averti. Outil ajouté (e:…) : sa fiche est mise à jour.
     if (url.pathname === "/auth/outil/modifier") {
       const r = await req.json().catch(() => ({}));
       await requireAdmin(env, r.token);
@@ -1074,7 +1047,6 @@ export async function authRoute(req, env, url, json, erreur) {
         adr = "";
       }
       if (cle.startsWith("o:")) {
-        try {
           const brut = await lireFeuilleBrut(env, "", PLAGE_OUTILS), i = brut.findIndex(l => (/^o:/.test(String(l[8] || "").trim()) ? String(l[8]).trim() : "o:" + slug(l[0])) === cle);
           if (i < 0) throw new Erreur("Outil introuvable dans la feuille.", 404);
           const l = brut[i], n = i + 2, VIS = { all: "All", public: "Public", chefs: "Chefs", "chefs-de-groupe": "Chefs de groupe", "equipe-nationale": "Equipe nationale", admin: "Admin" };
@@ -1083,13 +1055,11 @@ export async function authRoute(req, env, url, json, erreur) {
             { range: "Outils!A" + n + ":E" + n, values: [[nom || l[0] || "", desc, image || l[2] || "", adr || l[3] || "", vis]] },
             { range: "Outils!H" + n, values: [[masque ? "1" : ""]] },
             { range: "Outils!J" + n, values: [[String(l[9] || "").split(",").map(x => x.trim()).filter(x => x && x !== "defaut").concat(r.defaut ? ["defaut"] : []).join(",")]] }], [PLAGE_OUTILS]);
-          await env.DB.prepare("DELETE FROM outil_modifs WHERE cle = ?1").bind(cle).run();
           return json(200, { ok: true });
-        } catch (e) { if (!(e instanceof Erreur) || e.message !== "LECTURE_SEULE") throw e; }
       }
       await env.DB.prepare("INSERT INTO outil_modifs (cle, nom, description, url, image, publique, masque, maj) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT(cle) DO UPDATE SET nom = excluded.nom, description = excluded.description, url = excluded.url, image = excluded.image, publique = excluded.publique, masque = excluded.masque, maj = excluded.maj")
         .bind(cle, nom, desc, adr, image, publique, masque, Date.now()).run();
-      return json(200, { ok: true, provisoire: cle.startsWith("o:"), avertissement: cle.startsWith("o:") ? MSG_LECTURE_SEULE : undefined });
+      return json(200, { ok: true });
     }
     if (url.pathname === "/auth/entree/supprimer") {
       const r = await req.json().catch(() => ({}));
@@ -1105,12 +1075,12 @@ export async function authRoute(req, env, url, json, erreur) {
       if (r.menu === "Accueil") {   // images des boutons de la page d'accueil (feuille « Accueil » : nom, lien, image)
         const pa = await profilVue(env, r.comme ? cleanEmail(r.comme) : reel);
         if (!pa.membre) return json(200, { ok: true, rubriques: [] });
-        return json(200, { ok: true, rubriques: (await lireFeuille(env, "", "Accueil!A2:C20")).filter(l => l[0]).map(l => ({ nom: String(l[0]).trim(), image: String(l[2] || "").trim().slice(0, 200) })) });
+        return json(200, { ok: true, rubriques: (await lireFeuille(env, "", "Accueil!A2:C30")).filter(l => l[0]).map(l => ({ nom: String(l[0]).trim(), lien: String(l[1] || "").trim().slice(0, 300), image: String(l[2] || "").trim().slice(0, 200) })) });
       }
       const rubrique = ["Documentation", "Inscriptions"].includes(r.menu) ? r.menu : ""; if (!rubrique) throw new Erreur("Menu inconnu.");
       const p = await profilVue(env, r.comme ? cleanEmail(r.comme) : reel);
       const lignes = await lireFeuille(env, "", "Menu!A2:E100");
-      const vis = v => { if (p.role === "admin") return true; const k = slug(v || "all") || "all"; return k === "all" ? p.membre : k === "equipe-nationale" ? p.membre && ROLES.indexOf(p.role) >= ROLES.indexOf("equipe_nationale") : false; };
+      const regle = await regleVisible(env, p, false), vis = v => p.role === "admin" || (p.membre && regle(v || "All"));   // réservé aux membres, puis colonne « Visible »
       const lisible = nom => { const d = RUBRIQUES[nom]; return !d || p.role === "admin" || (p.membre && ROLES.indexOf(p.role) >= ROLES.indexOf(d.min)); };
       const visibles = lignes.filter(l => l[0] === rubrique && l[1] && vis(l[4]) && lisible(String(l[1]).trim())).map(l => ({ nom: String(l[1]).trim(), image: String(l[3] || "").trim().slice(0, 200) }));
       // Rubrique dont l'onglet existe dans le classeur : elle s'ouvre toute seule (voir defDe).

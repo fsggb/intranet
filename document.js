@@ -23,11 +23,14 @@
   const page = el("section", { id: "ex-page", className: "ex-page" });
   if (!src) { page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document ne peut pas s’afficher ici" }), url && /^https:\/\//.test(url) ? el("p", {}, el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: "Ouvrir dans un nouvel onglet" })) : el("p", { textContent: "Adresse du document absente ou non reconnue." })))); main.append(page); return; }
   const charge = el("div", { className: "ex-chargement", role: "status", ariaLabel: "Chargement du document" }, el("div", { className: "ex-spin" }));
-  const cadre = el("iframe", { src, title: titre, allow: "autoplay; fullscreen; encrypted-media", allowFullscreen: true });
+  const cadre = el("iframe", { title: titre, allow: "autoplay; fullscreen; encrypted-media", allowFullscreen: true });
   cadre.addEventListener("load", () => {
     charge.remove();
     try { const t = (cadre.contentDocument && cadre.contentDocument.body && cadre.contentDocument.body.innerText) || ""; if (/^\s*\{"type":"error"/.test(t)) page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document n’est pas disponible" }), el("p", { textContent: "Le fichier n’a pas été trouvé (il a peut-être été déplacé dans le Drive). Signalez-le à l’administrateur." })))); } catch { /* document d'un autre site : rien à vérifier */ }
   });
-  page.append(charge, cadre); main.append(page);
+  const absent = () => { charge.remove(); page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document n’est pas disponible" }), el("p", { textContent: "Le fichier n’a pas été trouvé, ou le réseau est coupé. Réessayez ; si cela continue, signalez-le dans l’Aide." })))); };
+  // Fichier du Drive depuis la version GitHub : lu avec la session, puis affiché.
+  if (/^\/fichier\//.test(src) && !Hub.surIntranet()) { page.append(charge); main.append(page); try { const r = await Hub.fichierIntranet(src); if (!r.ok) throw 0; cadre.src = URL.createObjectURL(await r.blob()); page.append(cadre); } catch { absent(); } }
+  else { cadre.src = src; page.append(charge, cadre); main.append(page); }
   addEventListener("keydown", e => { if (e.key === "Escape" && !e.target.closest("input,textarea,[contenteditable]")) history.back(); });
 })();

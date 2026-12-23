@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const el = (t, p, ...k) => { const n = Object.assign(document.createElement(t), p || {}); n.append(...k); return n; };
-  const intranet = () => !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
+  const intranet = () => !!window.SCOUTHUB_INTRANET;
 
   // ---------- mise en forme simple : **gras**  *italique*  __souligné__ ----------
   function riche(cible, texte) {
@@ -92,10 +92,10 @@
     const carteDe = (it, plat) => {
       const ouvrable = !!(it.lien || it.fichier || it.video);
       const src = it.mini || vignetteYoutube(it.video || it.lien) || it.miniature || "";
-      const cadre = el("div", { className: "ex-mini" }); if (src) { const im = el("img", { alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => { im.remove(); cadre.textContent = icone(it); }; im.src = src; cadre.append(im); } else cadre.textContent = icone(it);
+      const cadre = el("div", { className: "ex-mini" }); if (src) { const im = el("img", { alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => { im.remove(); cadre.textContent = icone(it); }; Hub.poserImage(im, src); cadre.append(im); } else cadre.textContent = icone(it);
       const sous = (recherche || plat) && it.chemin && it.chemin.length && recherche ? it.chemin.join(" › ") : it.sous;
       const taille = el("span", { className: "ex-taille" });
-      if (mode === "liste" && it.mini && /\/miniature\//.test(it.mini)) fetch(it.mini.replace("/miniature/", "/taille/"), { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(o => { if (o && o.size) taille.textContent = tailleLisible(o.size); }).catch(() => {});
+      if (mode === "liste" && it.mini && /\/miniature\//.test(it.mini)) Hub.fichierIntranet(it.mini.replace("/miniature/", "/taille/")).then(r => r.ok ? r.json() : null).then(o => { if (o && o.size) taille.textContent = tailleLisible(o.size); }).catch(() => {});
       const carte = el("div", { className: "ex-item" + (ouvrable ? " ouvrable" : ""), tabIndex: 0, role: "button" }, cadre,
         el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(sous ? [el("small", { className: "muted", textContent: sous })] : []), ));
       if (mode === "liste") carte.append(taille);

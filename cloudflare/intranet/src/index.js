@@ -209,8 +209,23 @@ function avecVignetteAncienne(rep) {
   return new HTMLRewriter().on("body", { element(e) { e.append(VIGNETTE, { html: true }); } }).transform(rep);
 }
 
+// Version GitHub du portail (https://fsggb.github.io/intranet/) : elle demande ici les photos et documents du Drive. Le cookie de session n'accompagne pas une
+// demande venue d'un autre site : la page joint le jeton de la personne, et les MÊMES contrôles s'appliquent. Lecture seule, ces quatre dossiers seulement.
+const ORIGINE_GITHUB = new URL(PROD).origin, PARTAGES = /^\/(img|miniature|taille|fichier)\//;
 export default {
   async fetch(req, env, ctx) {
+    if (req.headers.get("Origin") !== ORIGINE_GITHUB || !PARTAGES.test(new URL(req.url).pathname)) return servir(req, env, ctx);
+    const cors = { "access-control-allow-origin": ORIGINE_GITHUB, vary: "Origin" };
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "GET", "access-control-allow-headers": "authorization", "access-control-max-age": "86400" } });
+    if (req.method !== "GET") return reponseJson(405, { ok: false }, cors);
+    const jeton = (/^Bearer ([0-9a-f]{20,200})$/.exec(req.headers.get("authorization") || "") || [])[1];
+    const r = await servir(new Request(req.url, { headers: { accept: "image/*", ...(jeton ? { cookie: COOKIE + "=" + jeton } : {}) } }), env, ctx);
+    const h = new Headers(r.headers); for (const [k, v] of Object.entries(cors)) h.set(k, v); h.delete("set-cookie");
+    return new Response(r.body, { status: r.status, headers: h });
+  }
+};
+
+async function servir(req, env, ctx) {
     const url = new URL(req.url);
     let p = decodeURIComponent(url.pathname);
     const lecture = req.method === "GET" || req.method === "HEAD";
@@ -323,8 +338,7 @@ export default {
     const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-store"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
     const rep = new Response(r.body, { status: r.status, headers: h });
     return /^ScoutMap\//.test(cle) ? rep : avecVignette(rep);   // ScoutMap : pas de pastille de retour (elle gênait l'interface et s'imprimait avec les cartes)
-  }
-};
+}
 
 // Empreinte du contenu (ETag), calculée une fois par isolat : le navigateur revalide à chaque ouverture et ne retélécharge
 // que si le fichier a changé (réponse 304). Plus jamais une ancienne version restée en mémoire après un déploiement.

@@ -4,7 +4,7 @@
 (async () => {
   "use strict";
   const { $ } = Hub, nom = new URLSearchParams(location.search).get("r") || "";
-  const surIntranet = !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
+  const serveur = !!window.SCOUTHUB_INTRANET;   // miniatures et fichiers : servis par l'intranet, y compris à la version GitHub (Hub.poserImage)
   const reponse = nom ? Hub.call("rubrique", { rubrique: nom }).then(o => ({ o }), e => ({ e })) : null;   // part tout de suite, pendant la vérification de session
   $("rb-contenu").append(Hub.chargement("Chargement…"));
   { const c = Hub.cachedUser(); if (c) { Hub.renderBar(c, "Documentation"); Hub.renderTabs("documentation", c); Hub.montrerMain(); } }
@@ -17,8 +17,8 @@
   const lien = (url, txt, cls) => /^https:\/\//.test(url || "") ? el("a", { className: "rb-btn " + (cls || ""), href: url, target: "_blank", rel: "noopener noreferrer", textContent: txt }) : el("span", { className: "rb-btn sec", textContent: txt, ariaDisabled: "true" });
   const encChemin = p => String(p).split("/").map(encodeURIComponent).join("/");
   const vignette = (r, cls) => {
-    if (!surIntranet || !r.mini) return null;
-    const im = el("img", { className: cls || "rb-vignette", alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => im.remove(); im.src = "/miniature/" + r.mini; return im;
+    if (!serveur || !r.mini) return null;
+    const im = el("img", { className: cls || "rb-vignette", alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => im.remove(); Hub.poserImage(im, "/miniature/" + r.mini); return im;
   };
   let lignes = [], f1 = "", f2 = "", colonnesApi = [];
   // Contexte de l'explorateur (un seul objet : le dossier ouvert est conservé d'un affichage à l'autre)
@@ -38,9 +38,9 @@
   // ---------- présentations ----------
   const RENDU = {
     "Bibliographie": { filtres: [["branches", "Toutes les branches"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.categorie].filter(Boolean), sous: [r.auteur, r.branches && "Branches : " + r.branches].filter(Boolean).join(" · "), desc: r.remarques })), ctx()) },
-    "Administratif": { filtres: [["menu", "Tous les thèmes"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.menu, r.categorie].filter(Boolean), lien: r.lien, desc: r.remarques, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
-    "Revues": { filtres: [["nom", "Toutes les revues"]], dessiner: rs => Explorateur.rendre([...rs].sort((a, b) => (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0)).map(r => ({ brut: r, titre: r.nom + (r.numero ? " n° " + r.numero : ""), chemin: [r.nom].filter(Boolean), fichier: r.fichier, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
-    "Tutos": { filtres: [["type", "Tous les types"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.nom, chemin: [r.type].filter(Boolean), video: r.video, lien: r.lien, desc: r.description, miniature: surIntranet && /^appsheet\//i.test(r.miniature || "") ? "/img/" + encChemin(r.miniature) : "" })), ctx()) },
+    "Administratif": { filtres: [["menu", "Tous les thèmes"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.menu, r.categorie].filter(Boolean), lien: r.lien, desc: r.remarques, mini: serveur && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
+    "Revues": { filtres: [["nom", "Toutes les revues"]], dessiner: rs => Explorateur.rendre([...rs].sort((a, b) => (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0)).map(r => ({ brut: r, titre: r.nom + (r.numero ? " n° " + r.numero : ""), chemin: [r.nom].filter(Boolean), fichier: r.fichier, mini: serveur && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
+    "Tutos": { filtres: [["type", "Tous les types"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.nom, chemin: [r.type].filter(Boolean), video: r.video, lien: r.lien, desc: r.description, miniature: serveur && /^appsheet\//i.test(r.miniature || "") ? "/img/" + encChemin(r.miniature) : "" })), ctx()) },
     "Formulaires": { filtres: [], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [], lien: r.lien, desc: r.remarques, mini: r.mini })), ctxObj) },
     "Agenda Fédé": { filtres: [["type", "Tous les types"], ["personne", "Toutes les personnes"]], dessiner: rs => {
       const z = el("div"); const mois = [...grouper(rs, r => r.mois).entries()].sort((a, b) => ORDRE_MOIS(MOIS(a[0])) - ORDRE_MOIS(MOIS(b[0])));

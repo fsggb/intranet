@@ -146,7 +146,7 @@
     (outils && outils.outils || []).forEach(o => images.add(/^assets\//.test(o.image) ? o.image : Hub.urlImage(o.image)));
     menus.forEach(m => (m && m.rubriques || []).forEach(r => images.add(Hub.urlImage(r.image))));
     const ci = await caches.open("scouthub-images-v1");
-    await Promise.all([...images].filter(Boolean).map(async i => { try { const u = new URL(i, RACINE); if (u.origin !== location.origin || await ci.match(u.origin + u.pathname)) return; const r = await fetch(new URL(Hub.tailleImage(i), RACINE).href); if (r.ok && !r.redirected) await ci.put(u.origin + u.pathname, r); } catch {} }));
+    await Promise.all([...images].filter(Boolean).map(async i => { try { if (/^\/img\//.test(i) && !Hub.surIntranet()) { await Hub.imageDistante(i); return; } const u = new URL(i, RACINE); if (u.origin !== location.origin || await ci.match(u.origin + u.pathname)) return; const r = await fetch(new URL(Hub.tailleImage(i), RACINE).href); if (r.ok && !r.redirected) await ci.put(u.origin + u.pathname, r); } catch {} }));
     regler({ tPortail: Date.now() });
   }
 

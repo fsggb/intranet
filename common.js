@@ -56,12 +56,37 @@
     },
     simule,
     // Image de fond d'une carte (Drive, servie par l'intranet seulement ; hors intranet : le dégradé habituel). Chargée en différé.
-    // Adresse d'une image du Drive (« Images/… ») : servie par l'intranet ; sur la version GitHub (sans serveur), copie enregistrée dans le dépôt.
+    // Adresse d'une image du Drive (« Images/… ») : servie par l'intranet ; sur la version GitHub, copie du dépôt si elle existe, sinon demandée à l'intranet (poserImage).
     urlImage(chemin) {
       const p = String(chemin || "").split("/").filter(Boolean).join("/");
       if (!/^images\//i.test(p)) return "";
-      if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) return "/img/" + p.split("/").map(encodeURIComponent).join("/");
-      return IMAGES_LOCALES[p.toLowerCase()] || "";
+      return (!Hub.surIntranet() && IMAGES_LOCALES[p.toLowerCase()]) || (window.SCOUTHUB_INTRANET ? "/img/" + p.split("/").map(encodeURIComponent).join("/") : "");
+    },
+    surIntranet: () => !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET,
+    // Fichier que seul l'intranet sait servir (/img/, /miniature/, /taille/, /fichier/). Depuis la version GitHub, la session est jointe à la demande :
+    // l'intranet applique les mêmes droits que sur ses propres pages.
+    fichierIntranet(chemin) {
+      if (Hub.surIntranet()) return fetch(chemin, { credentials: "same-origin" });
+      const j = store.get(); return fetch("https://" + window.SCOUTHUB_INTRANET + chemin, { credentials: "omit", headers: j ? { Authorization: "Bearer " + j } : {} });
+    },
+    // Version GitHub : image lue une fois, gardée sur l'appareil (visible hors ligne, relue au bout d'un jour). Renvoie une adresse affichable.
+    imageDistante(u) {
+      const vues = Hub._images || (Hub._images = new Map()); if (vues.has(u)) return vues.get(u);
+      const lire = (async () => {
+        const c = await (window.caches ? caches.open("scouthub-images-v1") : Promise.reject()).catch(() => null), cle = "https://" + window.SCOUTHUB_INTRANET + u;
+        const prendre = async () => { const r = await Hub.fichierIntranet(Hub.tailleImage(u)); if (!r.ok) throw new Error("Image " + r.status); const b = await r.blob(); if (c) c.put(cle, new Response(b, { headers: { "content-type": b.type, "x-lue": String(Date.now()) } })).catch(() => {}); return b; };
+        const copie = c && await c.match(cle).catch(() => null);
+        if (copie && Date.now() - (+copie.headers.get("x-lue") || 0) > 864e5) prendre().catch(() => {});
+        return URL.createObjectURL(copie ? await copie.blob() : await prendre());
+      })();
+      vues.set(u, lire); lire.catch(() => vues.delete(u)); return lire;
+    },
+    // Donne son image à une balise <img>, d'où qu'elle vienne. Balise « lazy » : demandée seulement quand elle approche de l'écran.
+    poserImage(im, u) {
+      if (Hub.surIntranet() || !/^\/(img|miniature)\//.test(u || "")) { im.src = Hub.tailleImage(u); return; }
+      const aller = () => Hub.imageDistante(u).then(s => { im.src = s; }, () => im.dispatchEvent(new Event("error")));
+      if (im.loading !== "lazy" || !window.IntersectionObserver) { aller(); return; }
+      const o = new IntersectionObserver(l => { if (l.some(x => x.isIntersecting)) { o.disconnect(); aller(); } }, { rootMargin: "300px" }); o.observe(im);
     },
     // Photo servie directement à la taille de l'écran : 400 px de large suffisent à une tuile, 800 px pour un écran haute densité (téléphone, Retina).
     tailleImage: u => /^\/img\//.test(u || "") ? u + "?l=" + ((window.devicePixelRatio || 1) > 1.25 ? 800 : 400) : u,
@@ -73,7 +98,7 @@
       const pret = () => { carte.classList.remove("attend-photo"); carte.classList.add("avec-image"); };
       carte.classList.add("attend-photo"); carte.prepend(im);
       im.onload = pret; im.onerror = () => { im.remove(); carte.classList.remove("attend-photo"); };
-      im.src = Hub.tailleImage(u); if (im.complete && im.naturalWidth) { im.classList.add("directe"); pret(); }
+      Hub.poserImage(im, u); if (im.complete && im.naturalWidth) { im.classList.add("directe"); pret(); }
     },
     fondCarte(carte, image) { Hub.photo(carte, Hub.urlImage(image)); },
     // Petit rond qui tourne + texte, pour toute zone en cours de chargement.
@@ -389,7 +414,7 @@
     menuApplications(ancre) {
       const p = Hub._pop(ancre, "pop-apps"); if (!p) return;
       const el = (t, props = {}, ...k) => { const n = Object.assign(document.createElement(t), props); n.append(...k); return n; };
-      const tuile = (nom, href, img, externe, svg) => { const a = el("a", { className: "pop-tuile", href }); if (externe) { a.target = "_blank"; a.rel = "noopener"; } if (svg) { const c = el("span", { className: "pop-ico" }); c.innerHTML = svg; a.append(c); } else { const i = el("img", { alt: "", loading: "lazy" }); i.src = Hub.tailleImage(img); i.decoding = "async"; i.onerror = () => { i.onerror = null; i.src = "assets/fsggb.png"; }; a.append(i); } a.append(el("span", { textContent: nom })); return a; };
+      const tuile = (nom, href, img, externe, svg) => { const a = el("a", { className: "pop-tuile", href }); if (externe) { a.target = "_blank"; a.rel = "noopener"; } if (svg) { const c = el("span", { className: "pop-ico" }); c.innerHTML = svg; a.append(c); } else { const i = el("img", { alt: "", loading: "lazy" }); i.decoding = "async"; i.onerror = () => { i.onerror = null; i.src = "assets/fsggb.png"; }; Hub.poserImage(i, img); a.append(i); } a.append(el("span", { textContent: nom })); return a; };
       const rubrique = (titre, liste) => { if (!liste.length) return null; const h = el("h3", { className: "pop-titre", textContent: titre }), g = el("div", { className: "pop-grille" }); liste.forEach(x => g.append(x)); return [h, g]; };
       // « Outils » se présente comme une application de plus (icône de clé), en tête de la rubrique de la fédération.
       const cle = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a2 2 0 0 0 2.8 2.8l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.2-.5-.5-2.2z"/></svg>';

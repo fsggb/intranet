@@ -52,7 +52,7 @@
     }
     // Vignette (colonne K de la feuille) : « fsspx », « fede » ou le chemin d'une image (assets/badges/…, Images/… du Drive).
     const vig = a.vignette && !/^(fede|fsspx)$/i.test(a.vignette) ? (Hub.urlImage(a.vignette) || (/^assets\/[\w.\/\-]{1,80}$/.test(a.vignette) ? a.vignette : "")) : "";
-    if (vig || a.fsspx) { const b = document.createElement("span"); b.className = "badge-fede badge-fsspx"; b.title = a.fsspx || !vig ? "Application de la FSSPX (site externe)" : "Application externe"; const im = document.createElement("img"); im.src = vig || "assets/badges/fsspx.png"; im.alt = ""; b.append(im); link.append(b); }
+    if (vig || a.fsspx) { const b = document.createElement("span"); b.className = "badge-fede badge-fsspx"; b.title = a.fsspx || !vig ? "Application de la FSSPX (site externe)" : "Application externe"; const im = document.createElement("img"); im.alt = ""; Hub.poserImage(im, vig || "assets/badges/fsspx.png"); b.append(im); link.append(b); }
     else if (a.fede) { const b = document.createElement("span"); b.className = "badge-fede"; b.title = "Application de la fédération"; b.innerHTML = '<img src="assets/fsggb.png" alt="">FSGGB'; link.append(b); }   // même style que la pastille « administrateur »
     const text = document.createElement("span");
     const strong = Object.assign(document.createElement("strong"), { textContent: a.nom });

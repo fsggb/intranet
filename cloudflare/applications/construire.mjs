@@ -5,6 +5,7 @@ import { readFileSync, mkdirSync, rmSync, readdirSync, statSync, existsSync, wri
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { ecrireListe } from "../../scripts/liste-fichiers.mjs";
 
 const ICI = new URL(".", import.meta.url).pathname, BUILD = join(ICI, "build");
 const apps = readFileSync(join(ICI, "../../apps.txt"), "utf8").split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#")).map(l => l.split(/\s+/))
@@ -36,6 +37,7 @@ for (const [, dossier, depot, arg] of apps) {
     const dest = join(BUILD, dossier); cpSync(racine, dest, { recursive: true, dereference: true });
     // Certaines versions rangent le chargeur dans app/ alors qu'il importe ./snippets/ livré à la racine : copie à côté (aucun fichier de l'application n'est modifié).
     if (existsSync(join(dest, "app")) && existsSync(join(dest, "snippets")) && !existsSync(join(dest, "app", "snippets"))) cpSync(join(dest, "snippets"), join(dest, "app", "snippets"), { recursive: true });
+    ecrireListe(BUILD, dossier);   // pour le téléchargement hors ligne ; avant le découpage des gros fichiers
     versions[dossier] = rel.tag_name; console.log(dossier, rel.tag_name);
   } catch (e) { echecs++; console.error("::warning:: " + dossier + " : " + e.message); }
 }

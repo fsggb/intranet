@@ -636,3 +636,18 @@ main.aide-pleine{box-sizing:border-box}
 .guide details>:not(summary){margin:0;padding:0 16px 14px}.guide a{color:var(--navy)}.guide summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .guide-sommaire{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:14px 0}.guide-sommaire li{margin:0}.guide-sommaire a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #cfcabd;border-radius:20px;background:#fff;text-decoration:none}
 .guest-note a{display:inline-block;min-height:24px}
+
+/* Mode hors ligne */
+.hl-bandeau{width:max-content;position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:10px 16px;border-radius:12px;background:#000761;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 6px 24px rgba(0,7,97,.3)}
+.hl-bandeau button{min-height:36px;padding:0 14px;border:0;border-radius:8px;background:#fff;color:#000761;font:inherit;font-weight:600;cursor:pointer}
+@media (min-width:900px){.hl-bandeau{bottom:20px}}
+@media print{.hl-bandeau{display:none}}
+.hl-liste{list-style:none;margin:0;padding:0}
+.hl-liste li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line,#e3e6ef)}
+.hl-liste li:last-child{border-bottom:0}
+.hl-liste li>div{min-width:0;flex:1}.hl-liste strong,.hl-liste small{display:block}.hl-liste small{color:#4b5170;font-size:13px;margin-top:2px}
+.hl-liste button{min-height:44px;white-space:nowrap}
+.hl-principal{padding:0 18px;border:0;border-radius:10px;background:#000761;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.hl-boutons{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.hl-liste progress{width:100%;height:6px;margin-top:6px;accent-color:#000761}
+.hl-message:empty{display:none}

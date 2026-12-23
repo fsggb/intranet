@@ -18,14 +18,16 @@ const PAGES = { CathIA: "https://soleadworks.pages.dev", ScoutMap: "https://scou
 const OUTILS = { ChatGDB: "CHATGDB", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTCAD" };
 const SANS_VIGNETTE = new Set(["ChatGDB", "ScoutMap"]);
 const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/intranet/";
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webmanifest": "application/manifest+json" };
 const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
 // Fichiers servis sans session : la page de connexion du portail et la page Outils en mode invité (aucune adresse d'application dans les fichiers : la liste vient du serveur, filtrée selon les droits).
 const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "common.js", "app.js", "scouthub-client.js", "sso.js", "exemple-sso.html", "assets/fsggb.png",
   // mode invité : la page Outils est la même pour tous ; le serveur n'envoie que les outils « Public » à qui n'a pas de session
   "outils.html", "outils.js", "outils-edition.js", "portail.js", "entrees.js",
   // guide et questions fréquentes : aide aussi la personne qui n'arrive pas à se connecter (aucune donnée, aucune adresse interne)
-  "guide.html", "guide.js"]);
+  "guide.html", "guide.js",
+  // application installable et mode hors ligne : code seul, aucune donnée
+  "sw.js", "hors-ligne.js", "manifest.webmanifest", "assets/icons-app/192.png", "assets/icons-app/512.png", "assets/icons-app/masque-512.png"]);
 const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(LEGACY|GOOGLE_CLIENT_ID|API|AUTH_API|INTRANET|TURNSTILE)\s*=/;
 const enc = new TextEncoder();
 const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));

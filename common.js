@@ -2,11 +2,11 @@
 (() => {
   "use strict";
   // Copies des images du Drive (version GitHub, sans serveur) : « chemin du Drive en minuscules » → fichier du dépôt.
-  const IMAGES_LOCALES = {"images/accueil_images/3.documentation.jpg": "images/Accueil_Images-3.Documentation.jpg", "images/accueil_images/4.image.082418.jpg": "images/Accueil_Images-4.Image.082418.jpg", "images/accueil_images/5.image.121659.jpg": "images/Accueil_Images-5.Image.121659.jpg", "images/menu_images/gestion_unite": "images/Menu_images-Gestion_unite.png", "images/menu_images/comptabilité": "images/Menu_images-Comptabilite.jpg", "images/menu_images/procuration": "images/Menu_images-Procuration.jpg", "images/menu_images/contact_unite": "images/Menu_images-Contact_unite.png", "images/menu_images/agenda": "images/Menu_images-Agenda.png", "images/menu_images/préparation de raids.jpg": "images/Menu_images-Preparation_de_raids.jpg"};
+  const IMAGES_LOCALES = {"images/accueil_images/3.documentation.jpg": "images/Accueil_Images-3.Documentation.webp", "images/accueil_images/4.image.082418.jpg": "images/Accueil_Images-4.Image.082418.webp", "images/accueil_images/5.image.121659.jpg": "images/Accueil_Images-5.Image.121659.webp", "images/menu_images/gestion_unite": "images/Menu_images-Gestion_unite.webp", "images/menu_images/comptabilité": "images/Menu_images-Comptabilite.webp", "images/menu_images/procuration": "images/Menu_images-Procuration.webp", "images/menu_images/contact_unite": "images/Menu_images-Contact_unite.webp", "images/menu_images/agenda": "images/Menu_images-Agenda.webp", "images/menu_images/préparation de raids.jpg": "images/Menu_images-Preparation_de_raids.webp"};
   const TOKEN_KEY = "scouthub.token";
   const store = {
     get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
-    set: v => { try { v ? localStorage.setItem(TOKEN_KEY, v) : (localStorage.removeItem(TOKEN_KEY), localStorage.removeItem("scouthub.user"), localStorage.removeItem("scouthub.portail.vue")); } catch {} }
+    set: v => { try { v ? localStorage.setItem(TOKEN_KEY, v) : (localStorage.removeItem(TOKEN_KEY), localStorage.removeItem("scouthub.user"), localStorage.removeItem("scouthub.portail.vue"), localStorage.removeItem("scouthub.outils"), localStorage.removeItem("scouthub.accueil")); } catch {} }
   };
   // Racine du portail (adresse de ce script), pour que les pages dans des sous-dossiers (ChatGDB) retrouvent index.html.
   const ROOT = new URL(".", document.currentScript.src);
@@ -63,13 +63,19 @@
       if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) return "/img/" + p.split("/").map(encodeURIComponent).join("/");
       return IMAGES_LOCALES[p.toLowerCase()] || "";
     },
-    // Image de fond d'une carte, chargée en différé.
-    fondCarte(carte, image) {
-      const u = Hub.urlImage(image); if (!u) return;
-      const im = new Image();
-      im.onload = () => { carte.style.backgroundImage = "linear-gradient(180deg, rgba(0,7,97,.04) 35%, rgba(0,7,97,.75)), url(\"" + u + "\")"; carte.style.backgroundSize = "cover"; carte.style.backgroundPosition = "center"; carte.classList.add("avec-image"); };
-      im.src = u;
+    // Photo servie directement à la taille de l'écran : 400 px de large suffisent à une tuile, 800 px pour un écran haute densité (téléphone, Retina).
+    tailleImage: u => /^\/img\//.test(u || "") ? u + "?l=" + ((window.devicePixelRatio || 1) > 1.25 ? 800 : 400) : u,
+    estPhoto: i => /^(\/img\/|images\/|assets\/images\/)/.test(i || ""),
+    // Photo d'une carte ou d'une tuile. En attendant : un fond clair uni, jamais un autre logo ; elle apparaît d'un coup (déjà en mémoire) ou en fondu.
+    photo(carte, u) {
+      if (!u) return;
+      const im = Object.assign(document.createElement("img"), { className: "photo", alt: "", decoding: "async", draggable: false });
+      const pret = () => { carte.classList.remove("attend-photo"); carte.classList.add("avec-image"); };
+      carte.classList.add("attend-photo"); carte.prepend(im);
+      im.onload = pret; im.onerror = () => { im.remove(); carte.classList.remove("attend-photo"); };
+      im.src = Hub.tailleImage(u); if (im.complete && im.naturalWidth) { im.classList.add("directe"); pret(); }
     },
+    fondCarte(carte, image) { Hub.photo(carte, Hub.urlImage(image)); },
     // Petit rond qui tourne + texte, pour toute zone en cours de chargement.
     chargement(texte) { const d = document.createElement("div"); d.className = "zone-chargement"; d.setAttribute("role", "status"); d.append(Object.assign(document.createElement("span"), { className: "chargement" }), Object.assign(document.createElement("span"), { textContent: texte || "Chargement…" })); return d; },
     // Entrer dans la simulation : l'adresse est vérifiée par le serveur (administrateur seulement) avant de rien changer.
@@ -136,6 +142,7 @@
         if (/Session expirée/.test(message || "") && Hub.here() !== "index.html") Hub.toLogin();
         throw new Error(message || "Erreur.");
       }
+      if (action === "outils" && !data.comme) { try { localStorage.setItem("scouthub.outils", JSON.stringify({ t: Date.now(), outils: out.outils })); } catch {} }   // liste de la feuille, pour les menus et ChatGDB
       return out;
     },
 
@@ -382,12 +389,12 @@
     menuApplications(ancre) {
       const p = Hub._pop(ancre, "pop-apps"); if (!p) return;
       const el = (t, props = {}, ...k) => { const n = Object.assign(document.createElement(t), props); n.append(...k); return n; };
-      const tuile = (nom, href, img, externe, svg) => { const a = el("a", { className: "pop-tuile", href }); if (externe) { a.target = "_blank"; a.rel = "noopener"; } if (svg) { const c = el("span", { className: "pop-ico" }); c.innerHTML = svg; a.append(c); } else { const i = el("img", { alt: "", loading: "lazy" }); i.src = img; i.onerror = () => { i.src = "assets/fsggb.png"; }; a.append(i); } a.append(el("span", { textContent: nom })); return a; };
+      const tuile = (nom, href, img, externe, svg) => { const a = el("a", { className: "pop-tuile", href }); if (externe) { a.target = "_blank"; a.rel = "noopener"; } if (svg) { const c = el("span", { className: "pop-ico" }); c.innerHTML = svg; a.append(c); } else { const i = el("img", { alt: "", loading: "lazy" }); i.src = Hub.tailleImage(img); i.decoding = "async"; i.onerror = () => { i.onerror = null; i.src = "assets/fsggb.png"; }; a.append(i); } a.append(el("span", { textContent: nom })); return a; };
       const rubrique = (titre, liste) => { if (!liste.length) return null; const h = el("h3", { className: "pop-titre", textContent: titre }), g = el("div", { className: "pop-grille" }); liste.forEach(x => g.append(x)); return [h, g]; };
       // « Outils » se présente comme une application de plus (icône de clé), en tête de la rubrique de la fédération.
       const cle = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a2 2 0 0 0 2.8 2.8l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.2-.5-.5-2.2z"/></svg>';
       const ok = a => !a.masque && a.url && !(typeof Hub.masquePerso === "function" && Hub.masquePerso(a.id));
-      const dApp = a => tuile(a.nom, a.url, /^(assets|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png", !a.local);
+      const dApp = a => tuile(a.nom, a.url, /^(assets|images\/|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png", !a.local);
       const fedeBloc = el("div", {}); p.append(fedeBloc);
       const dessinerFede = apps => { fedeBloc.textContent = ""; const r = rubrique("Applications de la fédération", [tuile("Outils", "outils.html", "", false, cle), ...apps.filter(a => ok(a) && a.fede).slice(0, 11).map(dApp)]); if (r) fedeBloc.append(...r); };
       dessinerFede([]);   // « Outils » est là tout de suite ; le reste arrive dès que la liste est lue
@@ -513,9 +520,29 @@
     tabs(user) {
       // Chacun ne voit que ce qui le concerne : visiteur = Accueil et Outils ; membre = + Documentation ; chef (unité, groupe), équipe nationale, administrateur = + Inscriptions, Partage, ChatGDB.
       const role = user ? Hub.normRole(user.role) : "", membre = !!user && user.fsggb !== false, chef = ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(role);
-      const t = Hub.TABS.filter(([id]) => id === "accueil" || id === "outils" || (id === "documentation" && membre) || (id === "inscriptions" && chef && membre));
-      if (chef) { t.push(["partage", "Partage", "partage.html"]); t.push(["chatgdb", "ChatGDB", new URL("../ChatGDB/", ROOT).pathname]); }   // ChatGDB : vraie page du portail (plus d'iframe)
+      // Et seulement ce que la feuille montre : Documentation, Inscriptions et Partage si l'onglet « Accueil » les cite, ChatGDB si l'onglet « Outils » le donne à la personne.
+      const lignes = Hub.feuilleAccueil(), cite = page => !lignes || lignes.some(l => Hub.pageAccueil(l) === page);
+      const t = Hub.TABS.filter(([id, , page]) => id === "accueil" || id === "outils" || (cite(page) && ((id === "documentation" && membre) || (id === "inscriptions" && chef && membre))));
+      if (chef && cite("partage.html")) t.push(["partage", "Partage", "partage.html"]);
+      let outils = null; try { outils = simule() ? null : JSON.parse(localStorage.getItem("scouthub.outils")).outils; } catch {}
+      if (chef && (!outils || outils.some(o => /(^|\/)ChatGDB\/?$/.test(String(o.lien || "").split("?")[0])))) t.push(["chatgdb", "ChatGDB", new URL("../ChatGDB/", ROOT).pathname]);   // vraie page du portail (plus d'iframe)
       return t;
+    },
+    // Onglet « Accueil » de la feuille (nom, lien, image) : dernière lecture gardée, relue en arrière-plan au plus toutes les 5 minutes.
+    feuilleAccueil() { try { return simule() ? null : JSON.parse(localStorage.getItem("scouthub.accueil")).lignes || null; } catch { return null; } },
+    async lireAccueil(force) {
+      let vu = null; try { vu = JSON.parse(localStorage.getItem("scouthub.accueil")); } catch {}
+      if (!force && !simule() && vu && Date.now() - vu.t < 300000) return vu.lignes;
+      const lignes = (await Hub.call("menu", { menu: "Accueil" })).rubriques;
+      if (!simule()) { try { localStorage.setItem("scouthub.accueil", JSON.stringify({ t: Date.now(), lignes })); } catch {} }
+      return lignes;
+    },
+    // Page d'une ligne de « Accueil » : « #view=Nom » (adresse d'une vue AppSheet) → la page du même nom ici ; une adresse https ou une page relative → telle quelle.
+    pageAccueil(l) {
+      const vues = { documentation: "documentation.html", inscriptions: "inscriptions.html", "partage aux assistants": "partage.html", outils: "outils.html", aide: "aide.html", guide: "guide.html", "mon compte": "compte.html" };
+      const lien = String(l.lien || ""), vue = /^#view=(.+)/i.exec(lien), nom = t => String(t || "").trim().toLowerCase();
+      if (!lien || vue) return vues[nom(vue ? vue[1] : l.nom)] || "";
+      return /^https:\/\/[^\s"'<>\\]+$/.test(lien) || /^[\w-]+\.html(\?[\w=&%.-]*)?$/.test(lien) ? lien : "";
     },
     TABS: [["accueil", "Accueil", "index.html"], ["outils", "Outils", "outils.html"], ["documentation", "Documentation", "documentation.html"], ["inscriptions", "Inscriptions", "inscriptions.html"]],
     // Barre du bas intelligente (toutes les pages) : elle se range en descendant dans la page, revient dès qu'on remonte ou en bas de page.
@@ -536,9 +563,13 @@
       Hub.renderFil(Hub.filParDefaut(actif));   // fil d'Ariane de la page (les pages à niveaux multiples le remplacent ensuite)
       document.querySelectorAll(".bottom-tabs").forEach(n => n.remove());   // plus de barre du bas : les entrées sont dans le panneau latéral (tiroir ☰)
       Hub.renderRail(user, actif);
+      // La feuille a changé (rubrique ajoutée ou retirée) : le menu suit, sans recharger la page.
+      if (user && window.SCOUTHUB_AUTH_API) { const avant = JSON.stringify(Hub.tabs(user)); Hub.lireAccueil().then(() => { if (Hub._actif === actif && JSON.stringify(Hub.tabs(user)) !== avant) Hub.renderRail(user, actif); }).catch(() => {}); }
     }
   };
   try { window.matchMedia("(min-width:880px)").addEventListener("change", () => Hub.placerRecherche()); } catch {}
+  // Liste des outils (feuille) pas encore sur l'appareil : lue une fois, pour que les menus et ChatGDB la connaissent même sans passer par la page Outils.
+  try { if (store.get() && window.SCOUTHUB_AUTH_API && !simule() && !localStorage.getItem("scouthub.outils")) setTimeout(() => { if (!localStorage.getItem("scouthub.outils")) Hub.call("outils").catch(() => {}); }, 1500); } catch {}
 
   // ===== Textes modifiables (administrateur) : double-clic sur n'importe quel texte de l'interface =====
   // Les textes modifiés sont rangés sur le serveur (« texte d'origine » → « texte affiché ») et appliqués à tout le monde.

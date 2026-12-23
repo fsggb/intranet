@@ -18,7 +18,7 @@ const PAGES = { CathIA: "https://soleadworks.pages.dev", ScoutMap: "https://scou
 const OUTILS = { ChatGDB: "CHATGDB", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTCAD" };
 const SANS_VIGNETTE = new Set(["ChatGDB", "ScoutMap"]);
 const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/intranet/";
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webmanifest": "application/manifest+json" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webmanifest": "application/manifest+json" };
 const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
 // Fichiers servis sans session : la page de connexion du portail et la page Outils en mode invité (aucune adresse d'application dans les fichiers : la liste vient du serveur, filtrée selon les droits).
 const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "common.js", "app.js", "scouthub-client.js", "sso.js", "exemple-sso.html", "assets/fsggb.png",
@@ -49,16 +49,18 @@ async function auth(env, chemin, corps) {
 
 // Applications « Public » de la feuille Outils (dossiers relatifs, ex. Word/) : ouvertes aux visiteurs sans compte. Liste demandée au service d'identité
 // SANS session (il ne renvoie alors que les outils publics), mémorisée 60 s.
-let publiques = { t: 0, dossiers: new Set() };
-async function dossiersPublics(env) {
-  if (Date.now() - publiques.t < 60000) return publiques.dossiers;
+let publiques = { t: 0, dossiers: new Set(), images: new Set() };
+async function outilsPublics(env) {
+  if (Date.now() - publiques.t < 60000) return publiques;
   try {
     const { o } = await auth(env, "/auth/outils", {});
-    const d = new Set(); for (const t of (o && o.outils) || []) { const m = /^\/?([A-Za-z0-9_-]+)\//.exec(String(t.lien || "")); if (m) d.add(m[1]); }
-    publiques = { t: Date.now(), dossiers: d };
+    const d = new Set(), im = new Set(); for (const t of (o && o.outils) || []) { const m = /^\/?([A-Za-z0-9_-]+)\//.exec(String(t.lien || "")); if (m) d.add(m[1]); const i = String(t.image || "").split("/").filter(Boolean).join("/"); if (/^images\//i.test(i)) im.add("/img/" + i.toLowerCase()); }
+    publiques = { t: Date.now(), dossiers: d, images: im };
   } catch { publiques.t = Date.now() - 50000; }
-  return publiques.dossiers;
+  return publiques;
 }
+
+const ouvertAuxVisiteurs = async (env, p) => { const o = await outilsPublics(env); return o.dossiers.has(p.split("/")[1]) || o.images.has(p.toLowerCase()); };
 
 // Session : jeton du cookie → utilisateur, mémorisé 20 s dans l'isolat pour ne pas interroger la base à chaque fichier.
 const memo = new Map();
@@ -77,7 +79,7 @@ async function session(req, env) {
 // ---------- images du Drive (lecture seule) ----------
 // Le dossier Drive (DRIVE_IMAGES_ID) contient aussi la base de données de l'ancienne application AppSheet : on n'y touche JAMAIS.
 // Portée « drive.readonly » (aucune écriture possible), uniquement le sous-dossier « Images/ », uniquement des fichiers image,
-// uniquement en lecture. Résultat mémorisé 1 jour (cache Cloudflare) : le Drive n'est pas interrogé à chaque affichage.
+// uniquement en lecture. Résultat gardé en base : le Drive n'est pas interrogé à chaque affichage.
 const echap = t => String(t).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 const memoDossiers = new Map();
 async function driveListe(jeton, q) {
@@ -85,33 +87,58 @@ async function driveListe(jeton, q) {
   if (!r.ok) throw new Error("Drive " + r.status);
   return (await r.json()).files || [];
 }
-async function imageDrive(env, chemin, ctx) {
+// Trois niveaux, du plus rapide au plus lent : mémoire de l'instance, base (table « vignettes »), Drive (3 ou 4 appels). Le cache Cloudflare n'est garanti
+// que sur un domaine propre, pas sur workers.dev : sans la base, chaque photo repassait par le Drive. Une vignette de plus d'un jour est servie telle
+// quelle et refaite derrière. Largeurs servies : 400 ou 800 px (« ?l= »), en WebP si le Drive le propose ; sans « l » : l'image d'origine (700 px au plus si elle est lourde).
+const LARGEURS = [400, 800], memoVignettes = new Map(), JOUR = 86400e3;
+const reponseImage = v => new Response(v.octets, { headers: { "content-type": v.type, "cache-control": "private, max-age=86400, stale-while-revalidate=2592000", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", ...SECURITE } });
+const enB64 = o => { let t = ""; for (let i = 0; i < o.length; i += 32768) t += String.fromCharCode(...o.subarray(i, i + 32768)); return btoa(t); };
+function retenir(cle, v) { if (memoVignettes.size > 80) memoVignettes.delete(memoVignettes.keys().next().value); memoVignettes.set(cle, v); }
+async function imageDrive(env, chemin, ctx, demandee) {
   const segs = chemin.split("/").filter(Boolean);
   if (!env.DRIVE_IMAGES_ID || segs.length < 2 || segs.length > 5 || !(segs[0].toLowerCase() === "images" || (segs.length === 4 && segs.slice(0, 3).map(x => x.toLowerCase()).join("/") === "appsheet/acces_chef/tutos")) || segs.some(x => x === "." || x === ".." || !/^[^\\<>:"|?*\u0000-\u001f]{1,120}$/.test(x))) return erreur(404, "Image inconnue.");
-  const cle = new Request("https://img.interne/" + encodeURIComponent(segs.join("/"))), cache = caches.default;
-  const connue = await cache.match(cle); if (connue) return connue;
-  try {
-    const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", "");
-    let parent = env.DRIVE_IMAGES_ID, chemin2 = "";
-    for (const seg of segs.slice(0, -1)) {
-      chemin2 += "/" + seg.toLowerCase();
-      const memo = memoDossiers.get(chemin2);   // identifiant du dossier déjà trouvé (valable 1 h dans cette instance) : évite 2 à 4 appels Drive à la file
-      if (memo && memo.t > Date.now()) { parent = memo.id; continue; }
-      const d = (await driveListe(jeton, `'${echap(parent)}' in parents and name = '${echap(seg)}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`))[0];
-      if (!d) return erreur(404, "Image inconnue.");
-      parent = d.id; memoDossiers.set(chemin2, { id: d.id, t: Date.now() + 3600e3 });
-    }
-    const feuille = segs[segs.length - 1].replace(/\.(png|jpe?g|webp|svg|gif)$/i, "");
-    const trouves = (await driveListe(jeton, `'${echap(parent)}' in parents and name contains '${echap(feuille)}' and mimeType contains 'image/' and trashed = false`)).filter(f => /^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(f.mimeType));
-    const f = trouves.find(x => x.name.toLowerCase() === segs[segs.length - 1].toLowerCase()) || trouves.find(x => x.name.toLowerCase().startsWith(feuille.toLowerCase() + ".")) || trouves[0];
-    if (!f || (+f.size || 0) > 4e6) return erreur(404, "Image inconnue.");
-    let r = null, type = f.mimeType;
-    if (f.thumbnailLink && (+f.size || 0) > 150000) { const t = await fetch(f.thumbnailLink.replace(/=s\d+$/, "=s700"), { headers: { authorization: "Bearer " + jeton } }); if (t.ok) { r = t; type = t.headers.get("content-type") || "image/jpeg"; } }
-    if (!r) { r = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(f.id) + "?alt=media&supportsAllDrives=true", { headers: { authorization: "Bearer " + jeton } }); if (!r.ok) return erreur(404, "Image inconnue."); }
-    const rep = new Response(r.body, { headers: { "content-type": type, "cache-control": "private, max-age=604800, stale-while-revalidate=86400", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", ...SECURITE } });
-    ctx.waitUntil(cache.put(cle, rep.clone()));
-    return rep;
-  } catch { return erreur(502, "Image momentanément indisponible."); }
+  const l = LARGEURS.includes(demandee) ? demandee : 0, cle = segs.join("/").toLowerCase() + "|" + l;
+  const refaire = async () => { const v = await lireDrive(env, segs, l); if (v) { retenir(cle, v); await ranger(env, cle, v); } else { memoVignettes.delete(cle); await oublier(env, cle); } return v; };
+  let v = memoVignettes.get(cle);
+  if (!v && env.DB) {
+    try { const x = await env.DB.prepare("SELECT type, donnees, maj FROM vignettes WHERE cle = ?1").bind(cle).first(); if (x) retenir(cle, v = { type: x.type, octets: b64ToBytes(x.donnees), t: x.maj }); } catch { /* table pas encore créée : elle l'est au premier rangement */ }
+  }
+  if (v) { if (Date.now() - v.t > JOUR) { v.t = Date.now() - JOUR + 600e3; ctx.waitUntil(refaire().catch(() => {})); } return reponseImage(v); }   // une seule relecture à la fois ; en cas d'échec, nouvel essai dans 10 minutes
+  try { v = await refaire(); } catch { return erreur(502, "Image momentanément indisponible."); }
+  return v ? reponseImage(v) : erreur(404, "Image inconnue.");
+}
+async function ranger(env, cle, v) {
+  if (!env.DB || v.octets.length > 700000) return;
+  const ecrire = () => env.DB.prepare("INSERT INTO vignettes (cle, type, donnees, maj) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(cle) DO UPDATE SET type = excluded.type, donnees = excluded.donnees, maj = excluded.maj").bind(cle, v.type, enB64(v.octets), v.t).run();
+  try { await ecrire(); } catch { try { await env.DB.prepare("CREATE TABLE IF NOT EXISTS vignettes (cle TEXT PRIMARY KEY, type TEXT NOT NULL, donnees TEXT NOT NULL, maj INTEGER NOT NULL)").run(); await ecrire(); } catch (e) { console.log("vignettes : " + (e && e.message)); } }
+}
+async function oublier(env, cle) { try { await env.DB.prepare("DELETE FROM vignettes WHERE cle = ?1").bind(cle).run(); } catch {} }
+// Lit l'image dans le Drive : { type, octets, t }, null si elle n'existe pas ; lève une erreur si le Drive ne répond pas (rien n'est alors oublié).
+async function lireDrive(env, segs, l) {
+  const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", ""), auto = { headers: { authorization: "Bearer " + jeton } };
+  let parent = env.DRIVE_IMAGES_ID, chemin2 = "";
+  for (const seg of segs.slice(0, -1)) {
+    chemin2 += "/" + seg.toLowerCase();
+    const memo = memoDossiers.get(chemin2);   // identifiant du dossier déjà trouvé (valable 1 h dans cette instance) : évite 2 à 4 appels Drive à la file
+    if (memo && memo.t > Date.now()) { parent = memo.id; continue; }
+    const d = (await driveListe(jeton, `'${echap(parent)}' in parents and name = '${echap(seg)}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`))[0];
+    if (!d) return null;
+    parent = d.id; memoDossiers.set(chemin2, { id: d.id, t: Date.now() + 3600e3 });
+  }
+  const feuille = segs[segs.length - 1].replace(/\.(png|jpe?g|webp|svg|gif)$/i, "");
+  const trouves = (await driveListe(jeton, `'${echap(parent)}' in parents and name contains '${echap(feuille)}' and mimeType contains 'image/' and trashed = false`)).filter(f => /^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(f.mimeType));
+  const f = trouves.find(x => x.name.toLowerCase() === segs[segs.length - 1].toLowerCase()) || trouves.find(x => x.name.toLowerCase().startsWith(feuille.toLowerCase() + ".")) || trouves[0];
+  if (!f) return null;
+  const taille = +f.size || 0, base = String(f.thumbnailLink || "").replace(/=[swh]\d+[\w-]*$/, "");
+  const essais = !base || /svg|gif/.test(f.mimeType) ? [] : l ? [base + "=w" + l + "-rw", base + "=w" + l] : taille > 150000 ? [base + "=s700"] : [];
+  for (const u of essais) {
+    const r = await fetch(u, auto).catch(() => null), type = r && r.ok ? (r.headers.get("content-type") || "").split(";")[0] : "";
+    if (/^image\/(png|jpeg|webp)$/.test(type)) return { type, octets: new Uint8Array(await r.arrayBuffer()), t: Date.now() };
+  }
+  if (taille > 4e6) return null;
+  const r = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(f.id) + "?alt=media&supportsAllDrives=true", auto);
+  if (!r.ok) throw new Error("Drive " + r.status);
+  return { type: f.mimeType, octets: new Uint8Array(await r.arrayBuffer()), t: Date.now() };
 }
 
 // Fichiers PDF (revues) : dossier « Revues_Files_ » uniquement, type PDF uniquement, 30 Mo au plus, lecture seule. Réservé aux chefs
@@ -213,7 +240,7 @@ export default {
       return reponseJson(200, o && o.code ? { ok: true, code: o.code } : { ok: false, raison: o && o.consentement ? "autorisation" : "non_connecte" }, cors);
     }
     const cle0 = (p === "/" ? "index.html" : p.replace(/^\/((ScoutHub|intranet)\/)?/, ""));   // « /ScoutHub/common.js » (appelé par les applications) = « common.js »
-    if (lecture && PUBLICS.has(cle0)) return fichier(cle0, false, req);
+    if (lecture && (PUBLICS.has(cle0) || /^assets\/(icons|images|badges)\//.test(cle0))) return fichier(cle0, false, req);
     if (lecture && cle0 === "config.js" && !(await session(req, env))) {   // sans session : seulement l'identité (pas la liste des applications)
       const reduit = String(FICHIERS["config.js"].data).split("\n").filter(l => CONFIG_PUBLIQUE.test(l)).join("\n");
       return new Response(req.method === "HEAD" ? null : reduit, { headers: { "content-type": MIME[".js"], "cache-control": "private, no-store", ...SECURITE } });
@@ -222,7 +249,7 @@ export default {
     // ----- contrôle de session : rien d'autre ne part sans elle -----
     const s = await session(req, env);
     // ScoutMap est ouvert à tous, visiteurs sans compte compris (temporaire, à la demande de l'administrateur) : l'application est publique sur GitHub Pages, aucun en-tête de session ne lui est transmis.
-    const ouvertATous = lecture && /^\/ScoutMap(\/|$)/.test(p) || (lecture && !s && (await dossiersPublics(env)).has(p.split("/")[1]));   // + outils « Public » de la feuille
+    const ouvertATous = lecture && /^\/ScoutMap(\/|$)/.test(p) || (lecture && !s && await ouvertAuxVisiteurs(env, p));   // + outils « Public » de la feuille, et leur image
     if (!s && !ouvertATous) {
       if (lecture && /text\/html|\*\/\*/.test(req.headers.get("accept") || "*/*") && !/\.(js|css|png|jpe?g|svg|json|webmanifest)$/.test(p))
         return new Response(null, { status: 302, headers: { location: "/index.html?next=" + encodeURIComponent((p + url.search).replace(/^\//, "")), "cache-control": "no-store", "set-cookie": cookie(env, "", 0) } });
@@ -256,7 +283,7 @@ export default {
       return new Response(null, { status: 302, headers: { location: cible.href, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
     }
 
-    if (p.startsWith("/img/") && lecture) return imageDrive(env, p.slice(5), ctx);
+    if (p.startsWith("/img/") && lecture) return imageDrive(env, p.slice(5), ctx, +url.searchParams.get("l"));
     if (p.startsWith("/miniature/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(11), ctx); }
     if (p.startsWith("/taille/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(8), ctx, true); }
     if (p.startsWith("/fichier/") && lecture) {
@@ -311,7 +338,7 @@ async function fichier(cle, prive, req) {
   if (!f) return erreur(404, "Introuvable.");
   const entetes = { "content-type": MIME[extOf(cle)] || "application/octet-stream", ...SECURITE };
   if (prive) entetes["cache-control"] = "private, no-store";
-  else if (f.type === "b64") entetes["cache-control"] = "public, max-age=3600";   // images : changent rarement
+  else if (f.type === "b64") entetes["cache-control"] = "public, max-age=604800, stale-while-revalidate=2592000";   // images : changent rarement
   else if (req && new URL(req.url).searchParams.has("v")) { entetes["cache-control"] = "public, max-age=31536000, immutable"; }   // adresse versionnée : le contenu ne change jamais
   else { entetes["cache-control"] = "no-cache"; entetes["etag"] = await etag(cle, f); if (req && req.headers.get("if-none-match") === entetes["etag"]) return new Response(null, { status: 304, headers: entetes }); }
   return new Response(req && req.method === "HEAD" ? null : (f.type === "b64" ? b64ToBytes(f.data) : f.data), { headers: entetes });

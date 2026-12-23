@@ -164,7 +164,7 @@ jobs:
           tar -c --exclude='./.git' --exclude='./.github' --exclude='./backend' --exclude='./docs' --exclude='./build' --exclude='./artifacts' --exclude='./scripts' --exclude='*.md' --exclude='./apps.txt' --exclude='./cloudflare' --exclude='./CLAUDE.md' . | tar -x -C build
           # Versions dans les pages du portail : un navigateur ne garde plus une ancienne version des scripts et feuilles de style
           v="${GITHUB_SHA::8}"
-          for f in build/*.html; do sed -i -E "s#(src|href)=\"(config|common|portail|app|admin|admin-portail|aide|compte|onglet|registre|rubrique|document|documentation|inscriptions|partage|outils|outils-edition|entrees|explorateur|autoriser|admin-donnees|scouthub-client|hors-ligne|compte-hors-ligne|guide)\.js\"#\1=\"\2.js?v=${v}\"#g; s#href=\"(styles|hub|registre|rubrique)\.css\"#href=\"\1.css?v=${v}\"#g" "$f"; done
+          for f in build/*.html; do sed -i -E "s#(src|href)=\"(config|common|portail|app|admin|aide|compte|onglet|registre|rubrique|document|documentation|inscriptions|partage|outils|outils-edition|entrees|explorateur|autoriser|admin-donnees|scouthub-client|hors-ligne|compte-hors-ligne|guide)\.js\"#\1=\"\2.js?v=${v}\"#g; s#href=\"(styles|hub|registre|rubrique)\.css\"#href=\"\1.css?v=${v}\"#g" "$f"; done
           # Les applications, telles quelles
           while read -r type dir repo arg; do
             dest="build/${dir}"

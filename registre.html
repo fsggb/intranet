@@ -22,7 +22,7 @@
 
     <div class="rg-corps" id="rg-corps" hidden>
       <aside class="rg-lateral" id="rg-lateral" aria-label="Filtres">
-        <div class="rg-lat-tete"><strong>Filtrer</strong><button type="button" class="rg-fx-eff" id="rg-fx-reset" hidden>Tout effacer</button></div>
+        <div class="rg-lat-tete"><strong>Filtrer</strong><button type="button" class="rg-lat-bascule" aria-expanded="false" onclick="this.setAttribute('aria-expanded', String(this.closest('.rg-lateral').classList.toggle('ouvert')))">Filtrer</button><button type="button" class="rg-fx-eff" id="rg-fx-reset" hidden>Tout effacer</button></div>
         <div id="rg-facettes"></div>
       </aside>
       <div class="rg-poignee" id="rg-poignee" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Largeur du panneau de filtres (flèches gauche et droite)"></div>
@@ -33,7 +33,7 @@
         </div>
         <div class="rg-actifs" id="rg-actifs" hidden aria-label="Filtres actifs"></div>
         <p class="rg-note" id="rg-note" hidden></p>
-        <div class="rg-table-wrap"><table class="rg-table" id="rg-table"><thead></thead><tbody></tbody></table></div>
+        <div class="rg-table-wrap" tabindex="0" role="region" aria-label="Tableau des inscriptions"><table class="rg-table" id="rg-table"><thead></thead><tbody></tbody></table></div>
       </section>
       <aside class="rg-detail" id="rg-detail" hidden aria-label="Fiche"></aside>
     </div>

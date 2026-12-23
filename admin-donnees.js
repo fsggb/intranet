@@ -28,12 +28,12 @@
   const el = (t, p, ...k) => { const n = Object.assign(document.createElement(t), p || {}); n.append(...k); return n; };
   function facette(titre, cle, items) {
     const sec = el("section", { className: "rg-fx" }), cleR = "scouthub.ac.replie." + cle;
-    const t = el("button", { type: "button", className: "rg-fx-titre" }), maj = () => { t.textContent = (sec.classList.contains("replie") ? "▸ " : "▾ ") + titre; };
+    const t = el("button", { type: "button", className: "rg-fx-titre" }), maj = () => { t.textContent = (sec.classList.contains("replie") ? "▸ " : "▾ ") + titre; t.setAttribute("aria-expanded", String(!sec.classList.contains("replie"))); };
     try { if (sessionStorage.getItem(cleR) === "1") sec.classList.add("replie"); } catch {} maj();
     t.onclick = () => { sec.classList.toggle("replie"); try { sessionStorage.setItem(cleR, sec.classList.contains("replie") ? "1" : "0"); } catch {} maj(); };
-    sec.append(el("div", { className: "rg-fx-tete" }, el("h3", {}, t)));
-    const boite = el("div", { className: "rg-fx-liste", role: "listbox" });
-    const ligne = (v, lib, n) => { const choisi = filtres[cle] === v; const b = el("button", { type: "button", className: "rg-fx-ligne" + (choisi ? " choisi" : ""), onclick: () => { filtres[cle] = choisi ? "" : v; acces(); } }); b.setAttribute("role", "option"); b.append(el("span", { className: "rg-fx-coche", textContent: choisi ? "✓" : "" }), el("span", { className: "rg-fx-lib", textContent: lib }), el("span", { className: "rg-cnt", textContent: n })); return b; };
+    sec.append(el("div", { className: "rg-fx-tete" }, el("h2", {}, t)));
+    const boite = el("div", { className: "rg-fx-liste", role: "group", ariaLabel: titre });
+    const ligne = (v, lib, n) => { const choisi = filtres[cle] === v; const b = el("button", { type: "button", className: "rg-fx-ligne" + (choisi ? " choisi" : ""), onclick: () => { filtres[cle] = choisi ? "" : v; acces(); } }); b.setAttribute("aria-pressed", String(choisi)); b.append(el("span", { className: "rg-fx-coche", textContent: choisi ? "✓" : "" }), el("span", { className: "rg-fx-lib", textContent: lib }), el("span", { className: "rg-cnt", textContent: n })); return b; };
     boite.append(ligne("", "Tous", items.reduce((s2, x) => s2 + x.n, 0))); items.forEach(x => boite.append(ligne(x.v, x.lib, x.n))); sec.append(boite); return sec;
   }
   // Accès de la fédération : la feuille « Groupes et unités » telle quelle (groupe › unité › personne, avec ses adresses pro et perso) ; les accès partagés sous la personne.
@@ -67,7 +67,7 @@
         el("div", { className: "ac-pc" }, el("div", { className: "ac-pl" }, el("strong", { textContent: p.nom || p.mails[0].a }), el("span", { className: "ac-role", textContent: Hub.ROLE_LABELS[p.role] || p.role })),
           el("div", { className: "ac-mails" }, ...p.mails.map(m => el("span", { className: "ac-mail ac-" + (m.t === "officielle" ? "pro" : m.t === "personnelle" ? "perso" : "autre"), title: m.t, textContent: m.a })))),
         el("span", { className: connu ? "ac-ok" : "rg-vide", textContent: connu ? "● connecté" : "jamais" }), el("span", { className: "ac-fl", textContent: "›", "aria-hidden": "true" }));
-      const ouvrirFiche = () => fiche((p.mails.find(m => m.connu) || p.mails[0]).a); li.onclick = ouvrirFiche; li.onkeydown = e => { if (e.key === "Enter") ouvrirFiche(); }; li.oncontextmenu = ev => { ev.preventDefault(); menuCompte(ev, { email: p.mails[0].a }); };
+      const ouvrirFiche = () => fiche((p.mails.find(m => m.connu) || p.mails[0]).a); li.onclick = ouvrirFiche; li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrirFiche(); } }; li.oncontextmenu = ev => { ev.preventDefault(); menuCompte(ev, { email: p.mails[0].a }); };
       const bloc = el("div", { className: "ac-pb" }, li);
       p.partages.forEach(x => bloc.append(el("div", { className: "ac-part" }, el("span", { textContent: "↳ accès partagé : " }), el("span", { className: "ac-mail ac-autre", textContent: x.a }), el("span", { className: "muted", textContent: " " + (x.nom || "") + (x.expire ? " · jusqu’au " + new Date(x.expire).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "") }))));
       return bloc;

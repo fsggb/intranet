@@ -79,6 +79,7 @@
       $("g-block").hidden = false;      // affiché d'abord : la largeur disponible devient mesurable (téléphone)
       google.accounts.id.renderButton($("g-btn"), { theme: "outline", size: "large", shape: "pill", text: "continue_with", locale: "fr", width: Math.max(200, Math.min(340, $("auth-form").clientWidth || 340)) });
     };
+    s.onerror = () => { $("auth-autre").open = true; say($("auth-status"), "La connexion Google n’a pas pu se charger (réseau ou bloqueur de publicités). Utilisez le code reçu par e-mail."); };
     document.head.append(s);
   }
 
@@ -90,8 +91,8 @@
     }
     Hub.renderBar(null, "Connexion");
     $("home").hidden = true; $("auth").hidden = false;
-    if (!window.SCOUTHUB_API) say($("auth-status"), "Le serveur ScoutHub n’est pas encore configuré (config.js).", true);
-    setTimeout(() => $("email").focus(), 0);
+    if (!window.SCOUTHUB_API) say($("auth-status"), "Le serveur de l’intranet n’est pas encore configuré (config.js).", true);
+    if ($("auth-autre").open) setTimeout(() => $("email").focus(), 0);   // le champ est dans un volet replié : rien à cibler tant qu'il n'est pas ouvert
   }
 
   // ---------- accueil : tableau de bord léger (raccourcis). La grille d'applications vit désormais sur outils.html,
@@ -104,7 +105,7 @@
     { const n = Hub.noticePartage(Hub.user); if (n && !document.querySelector(".notice-partage")) $("hello").after(n); }
     // Les boutons de l'accueil suivent la barre d'onglets : on n'affiche que ce qui concerne la personne.
     const permis = new Set(Hub.tabs(Hub.user).map(t => t[2]));
-    document.querySelectorAll("#home a.dash-card").forEach(a => { if (!permis.has(a.getAttribute("href"))) a.remove(); });
+    document.querySelectorAll("#home a.dash-card").forEach(a => { if (!permis.has(a.getAttribute("href")) && a.getAttribute("href") !== "guide.html") a.remove(); });
     // Images des boutons (feuille « Accueil » du classeur ; Outils n'y figure pas : image du menu des outils).
     const IMG = { "documentation.html": "Images/Accueil_Images/3.Documentation.jpg", "inscriptions.html": "Images/Accueil_Images/4.Image.082418.jpg", "partage.html": "Images/Accueil_Images/5.Image.121659.jpg" };   // par défaut (version sans serveur) ; la feuille « Accueil » du classeur fait foi quand elle répond
     Hub.call("menu", { menu: "Accueil" }).then(o => { o.rubriques.forEach(r => { const n = r.nom.toLowerCase(); if (n === "documentation") IMG["documentation.html"] = r.image; if (n === "inscriptions") IMG["inscriptions.html"] = r.image; if (n === "partage aux assistants") IMG["partage.html"] = r.image; }); }).catch(() => {}).finally(() => document.querySelectorAll("#home a.dash-card").forEach(c => Hub.fondCarte(c, IMG[c.getAttribute("href")])));

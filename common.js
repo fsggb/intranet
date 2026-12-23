@@ -83,7 +83,7 @@
     avatar(user, classe) {
       const a = document.createElement(classe === "tb-avatar" ? "a" : "span"); a.className = classe;
       const nom = (user.name || "").trim(), brut = nom ? nom.split(/\s+/).slice(0, 2).map(m => m.charAt(0)).join("") : (user.email || "?").split("@")[0].split(/[._-]+/).slice(0, 2).map(m => m.charAt(0)).join("");
-      a.append(Object.assign(document.createElement("span"), { className: "av-ini", textContent: (brut || "?").toUpperCase() }));
+      a.append(Object.assign(document.createElement("span"), { className: "av-ini", ariaHidden: "true", textContent: (brut || "?").toUpperCase() }));
       if (user.picture) { const img = Object.assign(document.createElement("img"), { src: user.picture, alt: "", referrerPolicy: "no-referrer" }); img.onerror = () => img.remove(); a.append(img); }
       return a;
     },
@@ -119,7 +119,7 @@
         return o;
       }
       const API = chemin ? window.SCOUTHUB_AUTH_API : window.SCOUTHUB_API;
-      if (!API) throw new Error(chemin ? "La nouvelle connexion n’est pas encore configurée." : "Le serveur ScoutHub n’est pas encore configuré.");
+      if (!API) throw new Error(chemin ? "La nouvelle connexion n’est pas encore configurée." : "Le serveur de l’intranet n’est pas encore configuré.");
       let res;
       try {
         res = await fetch(API + (chemin || ""), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -143,7 +143,10 @@
 
     // choisir = « Changer de compte » : pas de confirmation, et la page de connexion ouvre directement le choix du compte Google.
     async logout(choisir) {
-      if (choisir !== true && !confirm("Se déconnecter de ScoutHub ?")) return;
+      if (choisir !== true && !confirm("Se déconnecter de l’intranet ?")) return;
+      // Intranet : le Worker efface ses cookies (HttpOnly, hors de portée de la page) et révoque la session. À faire AVANT l'appel
+      // ci-dessous : une fois la session révoquée, il répondrait « connexion requise » sans rien effacer.
+      if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) { try { await fetch("/_deconnexion", { method: "POST", credentials: "same-origin", redirect: "manual", cache: "no-store" }); } catch {} }
       try { if (store.get()) await Hub.call("logout"); } catch {}
       store.set(null); location.replace(ROOT.href + "index.html" + (choisir === true ? "?choisir=1" : ""));
     },
@@ -210,10 +213,8 @@
       bar.textContent = "";
       if (!user) {
         bar.append(Object.assign(document.createElement("img"), { className: "tb-logo", src: "assets/fsggb.png", alt: "FSGGB" }),
-          Object.assign(document.createElement("div"), { className: "tb-titre", textContent: "Intranet" }));
-        const q = new URLSearchParams(location.search);
-        if (!(Hub.here() === "index.html" && (q.has("connexion") || q.has("next")))) {
-          const sp = document.createElement("span"); sp.className = "tb-spacer"; bar.append(sp);
+          Object.assign(document.createElement("div"), { className: "tb-titre", textContent: "Intranet" }), Object.assign(document.createElement("span"), { className: "tb-spacer" }));
+        if (!/^(index\.html)?(\?|#|$)/.test(Hub.here())) {   // la page d'accueil sans session EST la page de connexion
           bar.append(Object.assign(document.createElement("a"), { className: "nav-btn", href: "index.html?connexion=1", textContent: "Se connecter" }));
         }
         return;
@@ -227,7 +228,7 @@
       // Hub.onSearch, posé par la page elle-même (ex. outils.js), reçoit chaque frappe pour filtrer sur place ;
       // sans ça (page sans recherche locale), Entrée envoie vers Outils avec la recherche pré-remplie.
       const wrap = document.createElement("span"); wrap.className = "tb-search-wrap"; wrap.innerHTML = Hub.ICONS.recherche;
-      const champ = Object.assign(document.createElement("input"), { type: "search", className: "tb-search", placeholder: matchMedia("(max-width: 640px)").matches ? "Rechercher" : "Rechercher " + (titre || "une application"), autocomplete: "off" });
+      const champ = Object.assign(document.createElement("input"), { type: "search", className: "tb-search", placeholder: matchMedia("(max-width: 640px)").matches ? "Rechercher" : "Rechercher " + (titre || "une application"), autocomplete: "off", ariaLabel: "Rechercher " + (titre || "une application") });
       wrap.append(champ);
       champ.addEventListener("input", () => { if (Hub.onSearch) Hub.onSearch(champ.value); });
       champ.addEventListener("change", () => {
@@ -238,15 +239,15 @@
       Hub._champRecherche = champ; Hub._wrapRecherche = wrap; Hub.rechercheGlobale(champ, wrap);
       // Photo de profil (cliquable, façon Google) : la vraie photo du compte Google si on l'a (connexion Google,
       // lue dans le jeton), sinon le rond avec l'initiale comme avant. Ouvre « Mon compte ».
-      const avatar = Hub.avatar(user, "tb-avatar"); avatar.href = "compte.html"; avatar.setAttribute("aria-label", "Mon compte et changement de compte"); avatar.setAttribute("aria-haspopup", "menu");
+      const avatar = Hub.avatar(user, "tb-avatar"); avatar.href = "compte.html"; avatar.setAttribute("aria-label", (avatar.textContent.trim() ? avatar.textContent.trim() + " : " : "") + "mon compte et changement de compte"); avatar.setAttribute("aria-haspopup", "menu");
       avatar.addEventListener("click", ev => { ev.preventDefault(); Hub.menuCompte(user, avatar); });
       const gaufre = Object.assign(document.createElement("button"), { type: "button", className: "tb-icon tb-gaufre", ariaLabel: "Applications", title: "Applications", innerHTML: Hub.ICONS.gaufre });
-      gaufre.setAttribute("aria-haspopup", "menu"); gaufre.onclick = () => Hub.menuApplications(gaufre);
+      gaufre.setAttribute("aria-haspopup", "dialog"); gaufre.onclick = () => Hub.menuApplications(gaufre);
       const edit = Object.assign(document.createElement("button"), { type: "button", className: "tb-icon tb-edition" + (Hub.edition() ? " actif" : ""), title: Hub.edition() ? "Quitter le mode édition" : "Mode édition (modifier textes, outils, ordre)", ariaLabel: "Mode édition", innerHTML: Hub.ICONS.crayon });
       edit.hidden = !(Hub.normRole(user.role) === "admin" && !Hub.simule()); edit.setAttribute("aria-pressed", String(Hub.edition())); edit.onclick = () => Hub.basculerEdition();
       bar.append(burger,
         Object.assign(document.createElement("img"), { className: "tb-logo", src: "assets/fsggb.png", alt: "FSGGB" }),
-        Object.assign(document.createElement("div"), { className: "tb-titre", textContent: Hub.ACCES_LABELS[Hub.normRole(user.role)] || "ScoutHub" }),
+        Object.assign(document.createElement("div"), { className: "tb-titre", textContent: Hub.ACCES_LABELS[Hub.normRole(user.role)] || "Intranet" }),
         Object.assign(document.createElement("span"), { className: "tb-spacer" }), wrap, edit, gaufre, avatar);
       Hub.bandeauSimulation(user);
       if (Hub._fil) Hub.renderFil(Hub._fil.items, Hub._fil.opts);   // la barre vient d'être reconstruite : on remet le fil
@@ -318,10 +319,12 @@
     _fermerPop() { document.querySelectorAll(".tb-pop").forEach(n => n.remove()); },
     _pop(ancre, classe) {
       const deja = document.querySelector(".tb-pop." + classe); Hub._fermerPop(); if (deja) return null;
-      const p = document.createElement("div"); p.className = "tb-pop " + classe; p.setAttribute("role", "menu"); document.body.append(p);
+      const p = document.createElement("div"); p.className = "tb-pop " + classe; p.setAttribute("role", classe === "pop-compte" ? "menu" : "dialog"); p.setAttribute("aria-label", classe === "pop-compte" ? "Mon compte" : "Applications"); document.body.append(p); ancre.setAttribute("aria-expanded", "true");
       const r = ancre.getBoundingClientRect(); p.style.top = (r.bottom + 8) + "px"; p.style.right = Math.max(8, innerWidth - r.right - 4) + "px";
-      const fermer = e => { if (e.type === "keydown" ? e.key === "Escape" : !p.contains(e.target) && !ancre.contains(e.target)) { p.remove(); removeEventListener("click", fermer, true); removeEventListener("keydown", fermer, true); } };
-      setTimeout(() => { addEventListener("click", fermer, true); addEventListener("keydown", fermer, true); }, 0);
+      const fermer = e => { if (e.type === "keydown" ? e.key === "Escape" : !p.contains(e.target) && !ancre.contains(e.target)) { p.remove(); ancre.setAttribute("aria-expanded", "false"); if (e.type === "keydown") ancre.focus(); removeEventListener("click", fermer, true); removeEventListener("keydown", fermer, true); } };
+      // Clavier : le focus entre dans la fenêtre ; flèches, Début et Fin passent d'un élément à l'autre.
+      p.addEventListener("keydown", e => { const l = [...p.querySelectorAll("a[href],button")], i = l.indexOf(document.activeElement), n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: l.length - 1 }[e.key]; if (n === undefined || !l.length) return; e.preventDefault(); l[(n + l.length) % l.length].focus(); });
+      setTimeout(() => { addEventListener("click", fermer, true); addEventListener("keydown", fermer, true); const un = p.querySelector("a[href],button"); if (un) un.focus({ preventScroll: true }); }, 0);
       return p;
     },
     menuCompte(user, ancre) {
@@ -329,10 +332,18 @@
       const el = (t, props = {}, ...k) => { const n = Object.assign(document.createElement(t), props); n.append(...k); return n; };
       const grand = Hub.avatar(user, "pop-avatar"); grand.removeAttribute("href"); grand.tabIndex = -1;
       p.append(el("div", { className: "pop-tete" }, grand, el("div", {}, el("strong", { textContent: user.name || user.email.split("@")[0] }), el("small", { textContent: user.email }), el("small", { className: "pop-role", textContent: Hub.ROLE_LABELS[Hub.normRole(user.role)] || "" }))));
-      const lien = (txt, href, icone) => { const a = el("a", { className: "pop-item", href }); a.innerHTML = icone; a.append(el("span", { textContent: txt })); return a; };
-      const bouton = (txt, fn, icone, cls) => { const b = el("button", { type: "button", className: "pop-item " + (cls || "") }); b.innerHTML = icone; b.append(el("span", { textContent: txt })); b.onclick = () => { Hub._fermerPop(); fn(); }; return b; };
+      const lien = (txt, href, icone) => { const a = el("a", { className: "pop-item", href }); a.setAttribute("role", "menuitem"); a.innerHTML = icone; a.append(el("span", { textContent: txt })); return a; };
+      const bouton = (txt, fn, icone, cls) => { const b = el("button", { type: "button", className: "pop-item " + (cls || "") }); b.setAttribute("role", "menuitem"); b.innerHTML = icone; b.append(el("span", { textContent: txt })); b.onclick = () => { Hub._fermerPop(); fn(); }; return b; };
       p.append(lien("Mon compte et réglages", "compte.html", Hub.ICONS.compte),
         bouton("Changer de compte", () => Hub.logout(true), '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>', ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
+    },
+    // Adresse d'un outil selon le site affiché. Intranet : les applications hébergées sur GitHub Pages passent par le même site (même
+    // connexion). GitHub : ChatGDB et SoLeadWorks (ancien dossier « CathIA ») sont des sites voisins, pas des dossiers du portail.
+    adresseOutil(u) {
+      u = String(u || "");
+      if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET)
+        return u.replace(/^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//, "$1/").replace(/^https:\/\/fsggb\.github\.io\/SoLeadWorks(?:\/|$)/, "CathIA/");
+      return u.replace(/^ChatGDB\//, "https://fsggb.github.io/ChatGDB/").replace(/^https:\/\/fsggb\.github\.io\/CathIA\//, "https://fsggb.github.io/SoLeadWorks/");
     },
     // Liste des outils pour le menu des 9 points : le modèle du portail s'il est chargé, sinon la copie gardée, sinon le serveur (le menu ne
     // dépend donc plus d'une visite préalable de la page Outils).
@@ -343,7 +354,7 @@
       const o = await Hub.call("outils");
       return (o.outils || []).filter(t => t.lien && !t.masque).map(t => ({
         id: String(t.nom || "").toLowerCase(), nom: String(t.nom).slice(0, 40), fede: !!t.fede, fsspx: !!t.fsspx, vignette: String(t.vignette || ""), masque: false,
-        url: intra ? String(t.lien).replace(/^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//, "$1/") : t.lien,
+        url: Hub.adresseOutil(t.lien),
         icone: /^assets\//.test(t.image || "") ? t.image : (Hub.urlImage(t.image) || (/^https:\/\//.test(t.image || "") ? t.image : "assets/fsggb.png")),
         local: !!t.local || /^(?![a-z]+:)/.test(t.lien) || intra
       }));
@@ -405,7 +416,7 @@
       Hub.placerRecherche();
     },
     filParDefaut(actif) {
-      const NOMS = { aide: "Aide", accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide" };
+      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide", guide: "Guide" };
       const nom = NOMS[actif] || document.title.replace(/\s*·.*$/, "") || "Intranet";
       return actif === "accueil" ? [{ label: "Accueil" }] : [{ label: "Accueil", href: ROOT.href + "index.html" }, { label: nom }];
     },
@@ -420,16 +431,24 @@
     ouvrirTiroir(user, actif) {
       document.querySelectorAll(".tiroir,.tiroir-fond").forEach(n => n.remove());
       const fond = Object.assign(document.createElement("div"), { className: "tiroir-fond" });
-      const tiroir = document.createElement("nav"); tiroir.className = "tiroir"; tiroir.setAttribute("aria-label", "Menu");
-      const fermer = () => { fond.remove(); tiroir.remove(); };
+      const tiroir = document.createElement("nav"); tiroir.className = "tiroir"; tiroir.setAttribute("aria-label", "Menu"); tiroir.tabIndex = -1;
+      const avant = document.activeElement, fermer = () => { fond.remove(); tiroir.remove(); document.removeEventListener("keydown", clavier, true); if (avant && avant.isConnected) avant.focus(); };
+      // Clavier : Échap ferme et rend le focus au bouton ☰ ; la tabulation reste dans le menu tant qu'il est ouvert.
+      const clavier = e => {
+        if (e.key === "Escape") { e.preventDefault(); fermer(); return; }
+        if (e.key !== "Tab") return;
+        const l = [...tiroir.querySelectorAll("a[href],button")], un = l[0], der = l[l.length - 1], ici = document.activeElement;
+        if (!tiroir.contains(ici) || (e.shiftKey && (ici === un || ici === tiroir))) { e.preventDefault(); (e.shiftKey ? der : un).focus(); } else if (!e.shiftKey && ici === der) { e.preventDefault(); un.focus(); }
+      };
+      document.addEventListener("keydown", clavier, true);
       fond.onclick = fermer;
       const entete = document.createElement("div"); entete.className = "tiroir-entete";
       // Même mention que l'en-tête (ACCES CHEFS / MEMBRE / FAMILLE), pas « ScoutHub » : reprend « ACCES CHEFS »
       // en toutes lettres dans le tiroir de l'ancien intranet.
-      entete.append(Object.assign(document.createElement("img"), { src: "assets/fsggb.png", alt: "" }), Object.assign(document.createElement("strong"), { textContent: Hub.ACCES_LABELS[Hub.normRole(user.role)] || "ScoutHub" }));
+      entete.append(Object.assign(document.createElement("img"), { src: "assets/fsggb.png", alt: "" }), Object.assign(document.createElement("strong"), { textContent: Hub.ACCES_LABELS[Hub.normRole(user.role)] || "Intranet" }));
       const els = Hub.navItems(user).map(it => {
         const el = it.href ? Object.assign(document.createElement("a"), { href: it.href }) : Object.assign(document.createElement("button"), { type: "button" });
-        el.className = "tiroir-lien" + (it.id === actif ? " actif" : ""); el.innerHTML = it.icon + "<span>" + it.label + "</span>";
+        el.className = "tiroir-lien" + (it.id === actif ? " actif" : ""); if (it.id === actif) el.setAttribute("aria-current", "page"); el.innerHTML = it.icon + "<span>" + it.label + "</span>";
         if (it.onClick) el.onclick = it.onClick; else el.addEventListener("click", fermer);
         return el;
       });
@@ -438,7 +457,7 @@
       const chevron = document.createElement("span"); chevron.className = "tiroir-pied-chevron"; chevron.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
       pied.append(avatar, Object.assign(document.createElement("span"), { className: "tiroir-pied-mail", textContent: user.email }), chevron);
       tiroir.append(entete, ...els, pied);
-      document.body.append(fond, tiroir);
+      document.body.append(fond, tiroir); tiroir.focus({ preventScroll: true });
     },
 
     // Barre latérale (ordinateur) : icônes seules par défaut, toute la liste (Hub.navItems). Cliquer sur ☰ l'étend
@@ -451,7 +470,7 @@
       nav.className = "rail" + (Hub._railEtendu ? " etendu" : ""); nav.setAttribute("aria-label", "Navigation");
       Hub.navItems(user).forEach(it => {
         const el = it.href ? Object.assign(document.createElement("a"), { href: it.href }) : Object.assign(document.createElement("button"), { type: "button" });
-        el.className = "rail-item" + (it.id === actif ? " actif" : ""); el.innerHTML = it.icon + "<span>" + it.label + "</span>";
+        el.className = "rail-item" + (it.id === actif ? " actif" : ""); if (it.id === actif) el.setAttribute("aria-current", "page"); el.innerHTML = it.icon + "<span>" + it.label + "</span>";
         el.title = it.label; el.setAttribute("aria-label", it.label);
         if (it.onClick) el.onclick = it.onClick;
         nav.append(el);
@@ -570,6 +589,20 @@
 })();
 
 // Lien d'évitement « Aller au contenu » (clavier, lecteurs d'écran) : visible seulement au focus.
-(() => { const poser = () => { const m = document.querySelector("main"); if (!m || document.querySelector(".skip-lien") || !document.querySelector("link[href*=\"hub.css\"]")) return;   // seulement dans les pages du portail (feuille hub.css chargée) : les applications qui réutilisent common.js n'ont pas ce style if (!m.id) m.id = "contenu"; m.tabIndex = -1;
+(() => { const poser = () => { const m = document.querySelector("main"); if (!m || document.querySelector(".skip-lien") || !document.querySelector("link[href*=\"hub.css\"]")) return;   // seulement dans les pages du portail (feuille hub.css chargée) : les applications qui réutilisent common.js n'ont pas ce style
+  if (!m.id) m.id = "contenu"; m.tabIndex = -1;
   const a = Object.assign(document.createElement("a"), { className: "skip-lien", href: "#" + m.id, textContent: "Aller au contenu" }); document.body.prepend(a); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", poser); else poser(); })();
+
+// Onglets (role="tablist") au clavier : flèches gauche/droite, Début et Fin ; seul l'onglet actif est dans l'ordre de tabulation.
+(() => {
+  const visibles = l => [...l.querySelectorAll('[role="tab"]')].filter(t => !t.hidden);
+  addEventListener("keydown", e => {
+    const t = e.target.closest && e.target.closest('[role="tab"]'), l = t && t.closest('[role="tablist"]'); if (!l) return;
+    const o = visibles(l), i = o.indexOf(t), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: o.length - 1 }[e.key]; if (n === undefined) return;
+    e.preventDefault(); const c = o[(n + o.length) % o.length]; c.focus(); c.click();
+  });
+  const regler = () => document.querySelectorAll('[role="tablist"]').forEach(l => { const o = visibles(l), a = o.some(t => t.getAttribute("aria-selected") === "true"); o.forEach((t, i) => { t.tabIndex = t.getAttribute("aria-selected") === "true" || (!a && !i) ? 0 : -1; }); });
+  const poser = () => { const ls = document.querySelectorAll('[role="tablist"]'); if (!ls.length) return; regler(); ls.forEach(l => new MutationObserver(regler).observe(l, { subtree: true, attributes: true, attributeFilter: ["aria-selected", "hidden"] })); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", poser); else poser();
+})();

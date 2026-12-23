@@ -35,6 +35,8 @@ async function tables(env) {
 }
 async function colonnes(env) {
   for (const c of ["type TEXT NOT NULL DEFAULT 'texte'", "data TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE aide_msgs ADD COLUMN " + c).run(); } catch { /* déjà présente */ } }
+  // lu_membre / lu_equipe : dernier message lu de chaque côté (accusés de lecture) ; contexte : navigateur, écran, page (dossier d'escalade)
+  for (const c of ["lu_membre INTEGER NOT NULL DEFAULT 0", "lu_equipe INTEGER NOT NULL DEFAULT 0", "contexte TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE aide_fils ADD COLUMN " + c).run(); } catch { /* déjà présente */ } }
 }
 let pret = false;
 const photoOk = u => /^https:\/\/[a-z0-9.\-]+\.googleusercontent\.com\/[^\s"'<>]{1,400}$/i.test(String(u || "")) ? String(u) : "";
@@ -81,8 +83,14 @@ async function appelIA(env, fil, qui) {
   return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();
 }
 async function dossier(env, fil) {
-  const msgs = (await env.DB.prepare("SELECT auteur, nom, texte, cree FROM aide_msgs WHERE fil = ? ORDER BY id").bind(fil.id).all()).results;
-  const corps = ["Dossier d'aide transmis par l'assistant (Claude G.)", "", "Personne : " + fil.nom + " <" + fil.email + ">", "Fil : " + fil.id, "Ouvert le : " + new Date(fil.cree).toISOString(), "", "— Conversation —", ...msgs.map(m => "[" + new Date(m.cree).toISOString().slice(0, 16).replace("T", " ") + "] " + (m.auteur === "user" ? fil.nom : m.nom || m.auteur) + " : " + m.texte), "", "Répondre depuis l'administration (page Aide, vue administrateur) : la personne verra la réponse dans son fil."];
+  const msgs = (await env.DB.prepare("SELECT auteur, nom, texte, cree, type FROM aide_msgs WHERE fil = ? ORDER BY id").bind(fil.id).all()).results;
+  const u = (await env.DB.prepare("SELECT role FROM users WHERE email = ?").bind(fil.email).first()) || {};
+  const f = (await env.DB.prepare("SELECT contexte FROM aide_fils WHERE id = ?").bind(fil.id).first()) || {};
+  let c = {}; try { c = JSON.parse(f.contexte || "{}") || {}; } catch { /* sans contexte */ }
+  const images = msgs.filter(m => m.type === "image").length;
+  const corps = ["Dossier d'aide transmis par l'assistant (Claude G.)", "", "Personne : " + fil.nom + " <" + fil.email + ">", "Fil : " + fil.id, "Ouvert le : " + new Date(fil.cree).toISOString(),
+    "Profil : " + (u.role || "inconnu"), "Navigateur : " + (c.navigateur || "inconnu"), "Écran : " + (c.ecran || "inconnu"), "Page d'origine : " + (c.page || "inconnue"),
+    "Captures jointes : " + images + (images ? " (à voir dans le fil)" : ""), "", "— Conversation —", ...msgs.map(m => "[" + new Date(m.cree).toISOString().slice(0, 16).replace("T", " ") + "] " + (m.auteur === "user" ? fil.nom : m.nom || m.auteur) + " : " + (m.type === "image" ? "[capture d'écran] " : "") + m.texte), "", "Répondre depuis la page Aide (https://intranet.fsggb.workers.dev/aide.html) : la personne verra la réponse dans son fil."];
   return corps.join("\n");
 }
 // Découpe la réponse de l'assistant en messages (texte / sondage), la signature n'étant que sur le dernier message texte.
@@ -131,7 +139,7 @@ async function repondreIA(env, fil, qui) {
     await env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'claude'").bind(fil.id).run();
     if (escalade) {
       await env.DB.prepare("UPDATE aide_fils SET statut = 'escalade' WHERE id = ?").bind(fil.id).run();
-      if (!fil.escalade) { await env.DB.prepare("UPDATE aide_fils SET escalade = 1 WHERE id = ?").bind(fil.id).run(); try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide ScoutHub] " + fil.nom + " a besoin d'un humain", await dossier(env, fil)); } catch { /* visible dans la vue administrateur */ } }
+      if (!fil.escalade) { await env.DB.prepare("UPDATE aide_fils SET escalade = 1 WHERE id = ?").bind(fil.id).run(); try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide intranet] " + fil.nom + " a besoin d'un humain", await dossier(env, fil)); } catch { /* visible dans la vue administrateur */ } }
       return;
     }
     const dernier = await env.DB.prepare("SELECT auteur FROM aide_msgs WHERE fil = ? ORDER BY id DESC LIMIT 1").bind(fil.id).first();
@@ -164,8 +172,13 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
     if (!f) return json(200, { ok: true, fil: null, messages: [], equipe: eq });
     const photos = {}; for (const u of (await env.DB.prepare("SELECT email, picture FROM users WHERE email = ? OR role = 'admin'").bind(f.email).all()).results) photos[u.email] = photoOk(u.picture);
     const ms = (await env.DB.prepare("SELECT * FROM aide_msgs WHERE fil = ? AND id > ? ORDER BY id LIMIT 60").bind(f.id, apres).all()).results;
+    // Accusés de lecture : on note jusqu'où CE lecteur a lu, et on renvoie jusqu'où l'autre côté a lu. Une réponse (IA ou collègue) vaut lecture.
+    const cote = f.email === qui.e ? "lu_membre" : "lu_equipe", fin = ms.length ? ms[ms.length - 1].id : 0;
+    if (fin > (f[cote] || 0)) await env.DB.prepare("UPDATE aide_fils SET " + cote + " = ? WHERE id = ?").bind(fin, f.id).run();
+    const rep = await env.DB.prepare("SELECT MAX(id) m FROM aide_msgs WHERE fil = ? AND " + (cote === "lu_membre" ? "auteur != 'user'" : "auteur = 'user'")).bind(f.id).first();
+    const lu = Math.max(f[cote === "lu_membre" ? "lu_equipe" : "lu_membre"] || 0, rep && rep.m || 0);
     const ecrit = (await env.DB.prepare("SELECT qui FROM aide_frappe WHERE fil = ? AND t > ? AND qui != ?").bind(f.id, Date.now() - FRAPPE_MS, admin ? "h:" + qui.e : "user").all()).results.filter(x => !(admin && f.email === qui.e && x.qui === "user")).map(x => x.qui === "claude" ? IA_NOM : x.qui === "user" ? f.nom : (eq.find(m => "h:" + m.id === x.qui) || {}).nom || "Service informatique");
-    return json(200, { ok: true, fil: { id: f.id, interlocuteur: f.interlocuteur, statut: f.statut, nom: f.nom, photo: photos[f.email] || "" }, messages: ms.map(m => publicMsg(m, { moi: qui.e, proprio: f.email, lecteurEstProprio: f.email === qui.e, photos })), ecrit, equipe: eq });
+    return json(200, { ok: true, fil: { id: f.id, interlocuteur: f.interlocuteur, statut: f.statut, nom: f.nom, photo: photos[f.email] || "", lu }, messages: ms.map(m => publicMsg(m, { moi: qui.e, proprio: f.email, lecteurEstProprio: f.email === qui.e, photos })), ecrit, equipe: eq });
   }
   if (chemin === "frappe") {
     const f = await filDe(r.fil); if (!f) return erreur(404, "Conversation introuvable.");
@@ -199,13 +212,17 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
       f.interlocuteur = choix; f.statut = choix === "claude" ? "ia" : "humain";
       await env.DB.prepare("UPDATE aide_fils SET interlocuteur = ?, statut = ? WHERE id = ?").bind(choix, f.statut, f.id).run();
     }
+    if (r.contexte && typeof r.contexte === "object") {   // seulement ces trois champs, bornés
+      const c = {}; for (const [k, n] of [["navigateur", 200], ["ecran", 20], ["page", 120]]) c[k] = String(r.contexte[k] || "").replace(/[\r\n]+/g, " ").slice(0, n);
+      await env.DB.prepare("UPDATE aide_fils SET contexte = ? WHERE id = ?").bind(JSON.stringify(c), f.id).run();
+    }
     await env.DB.batch([
       env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree, type, data) VALUES (?, 'user', ?, ?, ?, ?, ?)").bind(f.id, f.nom, texte, t, type, donnee),
       env.DB.prepare("UPDATE aide_fils SET maj = ? WHERE id = ?").bind(t, f.id),
       env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'user'").bind(f.id)
     ]);
     if (f.statut === "ia") ctx.waitUntil(repondreIA(env, f, qui).catch(() => {}));
-    else try { const dest = /^[^\s@]+@fsggb\.fr$/.test(f.interlocuteur) ? f.interlocuteur : env.GMAIL_SENDER; await envoyerMail(env, dest, "[Aide ScoutHub] Nouveau message de " + f.nom, await dossier(env, f)); } catch { /* visible dans la vue administrateur */ }
+    else try { const dest = /^[^\s@]+@fsggb\.fr$/.test(f.interlocuteur) ? f.interlocuteur : env.GMAIL_SENDER; await envoyerMail(env, dest, "[Aide intranet] Nouveau message de " + f.nom, await dossier(env, f)); } catch { /* visible dans la vue administrateur */ }
     return json(200, { ok: true, fil: f.id });
   }
   if (chemin === "voter") {   // réponse à un sondage : devient un message de la personne

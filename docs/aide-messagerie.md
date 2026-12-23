@@ -40,3 +40,17 @@ de l'assistant (ChatGDB, mode dépannage). Un humain prend le relais quand il le
 3. Assistant de dépannage (prompt, règles de refus, signature, escalade).
 4. Dossier d'escalade par mail + interface des administrateurs (réponse, prise en main, choix de l'interlocuteur).
 5. Notifications, limites, Turnstile, revue de sécurité.
+
+## État au 23/12/2026 (révision de la plateforme)
+| Exigence | État |
+|---|---|
+| Page Aide complète (parcours, questions fréquentes) | `guide.html`, lisible aussi sans connexion. Questions écrites à la main, pas encore générées depuis les fiches |
+| Mention « l'assistant est une IA encadrée » | sous la messagerie et dans le guide |
+| Mention d'information RGPD | `guide.html#donnees` |
+| **Durée de conservation** | **à décider** ; aucun effacement automatique, le guide le dit |
+| Accusés de lecture | « Envoyé » puis « Lu » sous le dernier message (`aide_fils.lu_membre`, `lu_equipe`) |
+| Dossier d'escalade complet | ajout du profil, du navigateur, de l'écran, de la page d'origine et du nombre de captures |
+| Choix de l'interlocuteur | retiré volontairement le 12/12/2026 : l'assistant répond d'abord |
+| Limite de débit | 40 messages par heure |
+| **Turnstile** | **pas en place** (il faut créer une clé dans Cloudflare) ; la messagerie exige déjà une session |
+| Notification sur téléphone | mail seulement |

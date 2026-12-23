@@ -11,7 +11,7 @@
   const user = await Hub.requireUser(); if (!user) return;
   Hub.renderBar(user, "Documentation"); Hub.renderTabs("documentation", user);
   Hub.renderFil([{ label: "Accueil", href: "index.html" }, { label: "Documentation", href: "documentation.html" }, { label: nom || "Rubrique" }]);
-  $("rb-h1").textContent = nom || "Rubrique"; document.title = (nom || "Documentation") + " · ScoutHub";
+  $("rb-h1").textContent = nom || "Rubrique"; document.title = (nom || "Documentation") + " · Intranet";
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; };
   const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const lien = (url, txt, cls) => /^https:\/\//.test(url || "") ? el("a", { className: "rb-btn " + (cls || ""), href: url, target: "_blank", rel: "noopener noreferrer", textContent: txt }) : el("span", { className: "rb-btn sec", textContent: txt, ariaDisabled: "true" });
@@ -50,7 +50,7 @@
       if (!rs.length) return el("p", { className: "rb-refus", textContent: "Aucun lieu de camp enregistré pour le moment." });
       const cols = [["groupe", "Groupe"], ["unite", "Unité"], ["annee", "Année"], ["region", "Région"], ["departement", "Département"], ["superficie", "Superficie"], ["feu", "Feu"], ["bois", "Bois"], ["eau", "Eau"], ["frigos", "Frigos"], ["abris", "Abris"], ["commentaire", "Commentaire"]];
       const t = el("table", { className: "rb-table" }, el("thead", {}, el("tr", {}, ...cols.map(c => el("th", { textContent: c[1] })))), el("tbody", {}, ...rs.map(r => el("tr", {}, ...cols.map(c => el("td", { textContent: r[c[0]] || "—" }))))));
-      return el("div", { className: "rb-table-wrap" }, t); } }
+      return el("div", { className: "rb-table-wrap", tabIndex: 0, role: "region", ariaLabel: "Tableau des lieux de camp" }, t); } }
   };
   const def = RENDU[nom] || (nom && !/^(Bibliographie|Administratif|Revues|Tutos|Agenda Fédé|Lieux de camp)$/.test(nom) ? RENDU["Formulaires"] : null);
   if (!def) { $("rb-outils").hidden = true; $("rb-refus").hidden = false; $("rb-refus").textContent = "Rubrique inconnue."; return; }

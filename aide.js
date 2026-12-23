@@ -13,6 +13,8 @@
     const o = await rep.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
   };
   const admin = user.role === "admin";
+  // Contexte technique joint au dossier si un collègue doit reprendre la demande : navigateur, écran et page d'où vient la personne.
+  const contexte = { navigateur: navigator.userAgent.slice(0, 200), ecran: innerWidth + " × " + innerHeight, page: (() => { try { const r = new URL(document.referrer); return r.origin === location.origin ? r.pathname.slice(0, 120) : ""; } catch { return ""; } })() };
   let filAdminInfo = null, id = null, dernier = 0, enCours = false, derniereFrappe = 0, filAdmin = null, interlocuteur = "claude", equipe = [], image = null, dernierJour = "", dernierBulle = null, aFrappe = false;
   const initiale = n => (String(n || "?").trim()[0] || "?").toUpperCase();
   const heure = t => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -40,6 +42,12 @@
     } else corps.append(el("div", "gc-bulle", m.texte));
     corps.append(el("span", "gc-heure", heure(m.t))); l.append(corps); return l;
   }
+  // Accusé de lecture, sous le dernier message envoyé seulement : « Envoyé », puis « Lu » (o.fil.lu = dernier message lu en face).
+  function accuse(lu) {
+    fil.querySelectorAll(".gc-lu").forEach(x => x.remove());
+    const miens = fil.querySelectorAll(".gc-ligne.moi"), der = miens[miens.length - 1]; if (!der || lu === undefined) return;
+    const vu = +der.dataset.id <= lu; der.querySelector(".gc-corps").append(el("span", "gc-lu" + (vu ? " vu" : ""), vu ? "✓✓ Lu" : "✓ Envoyé"));
+  }
   const bas = () => { fil.scrollTop = fil.scrollHeight; };
   function points(noms) {
     let p = fil.querySelector(".gc-frappe");
@@ -55,7 +63,7 @@
     const ph = avatar(m.nom, m.id === "claude", m.photo); ph.classList.add("grand");
     const copier = el("button", "gc-c-btn", "Copier l’adresse"); copier.type = "button";
     copier.onclick = async () => { try { await navigator.clipboard.writeText(m.mail); copier.textContent = "Adresse copiée ✓"; } catch { copier.textContent = m.mail; } };
-    const ecrire = el("a", "gc-c-btn primaire", "Écrire un mail"); ecrire.href = "mailto:" + m.mail + "?subject=" + encodeURIComponent("Aide ScoutHub");
+    const ecrire = el("a", "gc-c-btn primaire", "Écrire un mail"); ecrire.href = "mailto:" + m.mail + "?subject=" + encodeURIComponent("Aide intranet");
     const fermer = el("button", "gc-c-x", "×"); fermer.type = "button"; fermer.setAttribute("aria-label", "Fermer"); fermer.onclick = () => d.close();
     d.append(fermer, ph, el("strong", "gc-c-nom", m.nom), el("span", "gc-c-role", m.role), el("a", "gc-c-mail", m.mail), el("div", "gc-c-actions", ecrire, copier));
     d.lastChild.previousSibling.href = "mailto:" + m.mail; d.showModal();
@@ -94,6 +102,7 @@
       if (o.fil) { id = o.fil.id; if (!filAdmin && o.fil.interlocuteur !== interlocuteur) { interlocuteur = o.fil.interlocuteur; afficherEquipe(); } }
       const proche = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 120, p = fil.querySelector(".gc-frappe"); if (p) p.remove();
       o.messages.forEach(m => { if (!fil.querySelector('.gc-ligne[data-id="' + m.id + '"]')) { fil.append(ligne(m)); dernier = Math.max(dernier, m.id); } });
+      if (o.fil) accuse(o.fil.lu);
       points(o.ecrit);
       if (o.messages.length && (proche || forcer)) bas();
       const vu = fil.querySelector(".gc-vide");
@@ -119,7 +128,7 @@
     ev.preventDefault(); const t = texte.value.trim(); if (!t && !image) return;
     const bouton = $("aide-envoi"); bouton.disabled = true;
     try {
-      const o = await post("envoyer", { fil: filAdmin || id || undefined, texte: t, image: image || undefined, interlocuteur }); id = filAdmin || o.fil;
+      const o = await post("envoyer", { fil: filAdmin || id || undefined, texte: t, image: image || undefined, interlocuteur, contexte }); id = filAdmin || o.fil;
       texte.value = ""; texte.style.height = ""; image = null; pj.hidden = true; aFrappe = false; await lire(true);
     } catch (e) { alert(e.message); } finally { bouton.disabled = false; texte.focus(); }
   });

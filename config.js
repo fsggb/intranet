@@ -9,7 +9,7 @@ window.SCOUTHUB_API = window.SCOUTHUB_AUTH_API;   // ancien nom, encore lu par S
 // Site qui sert les images et les documents du Drive, et où le portail pose un cookie de session.
 window.SCOUTHUB_INTRANET = "intranet.fsggb.workers.dev";
 // Contrôle anti-robot Cloudflare Turnstile : clé PUBLIQUE du widget (vide = contrôle désactivé). Voir docs/anti-robot.md.
-window.SCOUTHUB_TURNSTILE = "";
+window.SCOUTHUB_TURNSTILE = "0x4AAAAAAG_tV0GN6uHb-bK-";
 // ChatGDB : valeurs affichées avant la réponse du serveur (1 crédit ≈ une question courte ; limites par 5 heures et par semaine).
 window.SCOUTHUB_CHATGDB = { live: false, windowHours: 5, windowCredits: 60, weekCredits: 120 };
 // Applications : la feuille « Outils » du classeur est la SEULE liste, il n'y en a aucune ici. SCOUTHUB_APPS reste lisible pour les applications qui

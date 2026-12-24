@@ -91,12 +91,9 @@
   }
 
   // ---------- inscriptions (seulement si la personne l'a demandé) ----------
-  async function donnees(chemin, corps) {
-    const r = await Hub.demanderDonnees(chemin, corps);
-    const o = await r.json(); if (!o.ok) throw Object.assign(new Error(o.error && o.error.message || "Erreur."), { statut: r.status }); return o;
-  }
+  const donnees = (chemin, corps) => Noyau.appeler("donnees", chemin, corps);
   async function telechargerInscriptions(avance) {
-    if (!window.SCOUTHUB_DONNEES_API || simule()) throw new Error("Indisponible pendant une simulation.");
+    if (simule()) throw new Error("Indisponible pendant une simulation.");
     const m = await donnees("/donnees/moi", {}), prises = []; let total = 0;
     for (const f of m.feuilles) {
       const a = await donnees("/donnees/arbre", { feuille: f.nom }), ans = [...new Set(a.arbre.map(x => x.an))].sort().reverse(), lignes = [], gardees = [];

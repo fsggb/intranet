@@ -1,22 +1,16 @@
 // Page Inscriptions : une carte par registre qui concerne la personne (le serveur décide selon son adresse de connexion).
 (async () => {
   "use strict";
-  const { $ } = Hub, API = window.SCOUTHUB_DONNEES_API;
+  const { $ } = Hub;
   // Les cartes (ordre, noms, images, visibilité) sont les lignes « Inscriptions » de l'onglet « Menu » de la feuille ; ici, seulement le registre que chaque nom ouvre.
   const cle = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const REGISTRES = { mineurs: "Mineurs", majeurs: "Majeurs", camp: "Camps", camps: "Camps", "formulaires-d-inscription": "Formulaires", formulaires: "Formulaires", "cotisations-mineurs": "Cotisations", "cotisations-majeurs": "Cotisations_Chefs" };
   const zone0 = $("cartes"); if (zone0) zone0.append(Hub.chargement("Chargement de vos inscriptions…"));
-  if (!API) {   // version GitHub : jamais de données de personnes ici, elles se consultent sur l'intranet
-    const z = $("cartes"); if (z) z.textContent = "";
-    $("ins-note").hidden = false; $("ins-note").textContent = ""; $("ins-note").append("Les inscriptions se consultent sur l’intranet de la fédération : ", Object.assign(document.createElement("a"), { href: "https://intranet.fsggb.workers.dev/inscriptions.html", textContent: "ouvrir l’intranet" }), ".");
-    $("ins-portee").textContent = ""; return;
-  }
   const user = await Hub.requireUser(); if (!user) return;
-  const simule = () => (typeof Hub.simule === "function" ? Hub.simule() : "");
   let moi = null, rubriques = null, cause = "";
 
-  if (typeof Hub.simule !== "function") cause = "Votre navigateur utilise une ancienne version de la page : rechargez avec Ctrl + F5.";
-  try { const r = await Hub.demanderDonnees("/donnees/moi", { comme: simule() || undefined }); moi = await r.json(); if (!moi.ok) cause = (moi.error && moi.error.message) || "Erreur " + r.status; } catch (e) { try { moi = await Hub.hl.registre("/donnees/moi"); } catch (x) { cause = cause || (Hub.hl && x.message) || "Serveur injoignable : vérifiez votre connexion."; } }
+  try { moi = await Noyau.appeler("donnees", "/donnees/moi", { comme: Hub.simule() || undefined }); }
+  catch (e) { cause = e.message; if (e.reseau && Hub.hl) { try { moi = await Hub.hl.registre("/donnees/moi"); } catch (x) { cause = x.message; } } }
   try { rubriques = (await Hub.call("menu", { menu: "Inscriptions" })).rubriques; } catch {}
   const zone = $("cartes"); zone.textContent = "";
   if (!moi || !moi.ok) { $("ins-note").hidden = false; $("ins-note").textContent = "Les inscriptions ne peuvent pas s’afficher : " + (cause || "réponse inattendue du serveur") + (/Session|expir/i.test(cause) ? " Reconnectez-vous." : ""); return; }

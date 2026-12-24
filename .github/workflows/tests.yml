@@ -20,4 +20,5 @@ jobs:
       - run: node scripts/verifier-syntaxe.mjs
       - run: node scripts/csp.mjs --verifier
       - run: node scripts/verifier-routes.mjs
+      - run: node scripts/tester-noyau.mjs
       - run: node cloudflare/tests/verifier.mjs

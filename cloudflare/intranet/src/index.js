@@ -27,14 +27,14 @@ const INERTE = "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-an
 // Une version piégée ne peut donc ni appeler les serveurs de la fédération, ni envoyer un fichier dehors. Même règle sur GitHub Pages (scripts/isoler-applications.mjs).
 const ISOLEES = "connect-src 'self' blob: data:; frame-src 'self' blob: data:; form-action 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 // Fichiers servis sans session : la page de connexion du portail et la page Outils en mode invité (aucune adresse d'application dans les fichiers : la liste vient du serveur, filtrée selon les droits).
-const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "common.js", "app.js", "scouthub-client.js", "sso.js", "exemple-sso.html", "assets/fsggb.png",
+const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "noyau.js", "common.js", "app.js", "scouthub-client.js", "sso.js", "exemple-sso.html", "assets/fsggb.png",
   // mode invité : la page Outils est la même pour tous ; le serveur n'envoie que les outils « Public » à qui n'a pas de session
   "outils.html", "outils.js", "outils-edition.js", "portail.js", "entrees.js",
   // guide et questions fréquentes : aide aussi la personne qui n'arrive pas à se connecter (aucune donnée, aucune adresse interne)
   "guide.html", "guide.js",
   // application installable et mode hors ligne : code seul, aucune donnée
   "sw.js", "hors-ligne.js", "manifest.webmanifest", "assets/icons-app/192.png", "assets/icons-app/512.png", "assets/icons-app/masque-512.png"]);
-const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(LEGACY|GOOGLE_CLIENT_ID|API|AUTH_API|INTRANET|TURNSTILE)\s*=/;
+const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(GOOGLE_CLIENT_ID|AUTH_API|INTRANET|TURNSTILE)\s*=/;
 const extOf = p => { const i = p.lastIndexOf("."); return i < 0 ? "" : p.slice(i); };
 const lireCookie = (req, nom) => { const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + nom + "=([0-9a-f]{20,200})")); return m ? m[1] : ""; };
 const cookie = (env, valeur, duree) => `${COOKIE}=${valeur}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${duree}`;

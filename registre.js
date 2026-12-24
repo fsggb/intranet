@@ -5,9 +5,8 @@
 // Rien n'est conservé sur l'appareil, sauf la largeur du panneau et, si la personne l'a demandé dans Mon compte > Hors ligne, une copie chiffrée (hors-ligne.js). Tout est écrit avec textContent.
 (async () => {
   "use strict";
-  const { $ } = Hub, API = window.SCOUTHUB_DONNEES_API, PAGE = 100, LARGEUR = "scouthub.registre.largeur";
+  const { $ } = Hub, PAGE = 100, LARGEUR = "scouthub.registre.largeur";
   const feuille = new URLSearchParams(location.search).get("f") || "";
-  if (!API) { const u = await Hub.requireUser(); if (!u) return; Hub.renderBar(u, "Inscriptions"); Hub.renderTabs("inscriptions", u); $("rg-refus").hidden = false; $("rg-refus").textContent = "Les inscriptions se consultent sur l’intranet de la fédération (intranet.fsggb.workers.dev)."; return; }
   // Les trois appels de données partent TOUT DE SUITE, pendant que la session est vérifiée (gain d'un aller-retour complet).
   let prechargement = Hub.token ? Promise.all([api("/donnees/moi"), api("/donnees/arbre").catch(e => ({ erreur: e })), api("/donnees/lire", { debut: 0, limite: PAGE }).catch(e => ({ erreur: e }))]) : null;
   if (prechargement) prechargement.catch(() => {});
@@ -21,10 +20,11 @@
   const norm = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
   async function api(chemin, corps) {
-    let r; try { r = await Hub.demanderDonnees(chemin, { comme: Hub.simule() || undefined, feuille, ...corps }); } catch { return Hub.hl ? Hub.hl.registre(chemin, { feuille, ...corps }) : (() => { throw Hub.panneReseau(); })(); }
-    let o; try { o = await r.json(); } catch { throw new Error("Réponse invalide du serveur."); }
-    if (!o.ok) { if (r.status === 401) Hub.toLogin(); throw new Error(o.error && o.error.message || "Erreur."); }
-    return o;
+    try { return await Noyau.appeler("donnees", chemin, { comme: Hub.simule() || undefined, feuille, ...corps }); }
+    catch (e) {
+      if (e.reseau && Hub.hl) return Hub.hl.registre(chemin, { feuille, ...corps });   // copie chiffrée de l'appareil, si la personne l'a demandée
+      if (e.expiree) Hub.toLogin(); throw e;
+    }
   }
   const refus = t => { $("rg-corps").hidden = true; $("rg-refus").hidden = false; $("rg-refus").textContent = t; };
 
@@ -84,7 +84,6 @@
 
   // ---------- filtres à plat : Année, Groupe, Unité (tous visibles, un clic pour choisir, un clic pour retirer) ----------
   const annees = () => [...new Set(arbre.map(r => r.an).filter(Boolean))].sort().reverse();   // la plus récente en haut
-  const somme = rs => rs.reduce((t, r) => t + r.n, 0);
   const tri = (a, b) => a.localeCompare(b, "fr");
   const nbAn = () => new Set(arbre.map(r => r.an).filter(Boolean)).size, nbGr = () => new Set(arbre.map(r => r.gk)).size, nbUn = () => new Set(arbre.map(r => r.gk + "|" + r.uk)).size;
   const avec = (niv, v) => { const o = { ...sel, [niv]: v }; if (niv === "gk") o.uk = ""; return o; };
@@ -228,7 +227,6 @@
   const iconeDoc = c => /sanitaire/i.test(c) ? ICONES.sante : /photo/i.test(c) ? ICONES.photo : /volet/i.test(c) ? ICONES.volets : /encadrement/i.test(c) ? ICONES.badge : /inscription|url/i.test(c) ? ICONES.lien : ICONES.fichier;
   const estLien = v => /^https:\/\/[^\s"'<>]{4,600}$/.test(String(v));
   const GROUPES = [["Identité", /^(nom|pr[ée]nom|prenom|date de naissance|lieu de naissance|commune de naissance|sexe|nom enfant|prénom enfant|prénom de l'enfant)/i], ["Responsable et contact", /(responsable|adresse|mail|t[ée]l[ée]?phone|^tel)/i], ["Inscription", /(groupe|unit[ée]|ann?[ée]e?|^date|paiement|assurance|routier|chef|renouvellement|montant|camp|type|moyen|transport|r[ôo]le|doublon)/i]];
-  const BADGES = /^(paiement|assurance)$/i;
   const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
   function dateFr(v) {
     const s = String(v).trim(); let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s), j, mo, a;
@@ -258,8 +256,6 @@
     const ordre = (meta.colonnes && meta.colonnes.length) ? meta.colonnes : [...colonnes(), ...Object.keys(l).filter(k => k !== "rang" && !colonnes().includes(k))];
     const champs = ordre.filter(c => l[c] !== undefined && l[c] !== "");
     const vue = colonnes(), nomComplet = vue.slice(0, 2).map(c => l[c]).filter(Boolean).join(" ") || "Fiche";
-    const sous = [l["Unité"], l["Annee"] || l["Année"] || l["Année d'adhésion"]].filter(Boolean).join(" · ");
-    const ini = nomComplet.split(/\s+/).slice(0, 2).map(m => m.charAt(0)).join("").toUpperCase();
     const carte = el("div", { className: "rg-carte" });
     carte.append(el("div", { className: "rg-id" }, el("span", { className: "rg-rond", textContent: ini || "?" }), el("div", {}, el("h2", { textContent: nomComplet }), el("p", { textContent: sous }))));
     // Valeurs « oui/non » (Oui, TRUE, Non, FALSE…) : pastille avec coche ou croix, au lieu du texte brut.
@@ -275,7 +271,7 @@
       if (bouton.classList.contains("occupe")) return; bouton.classList.add("occupe");
       const w = window.open("", "_blank"); if (w) w.document.write("<p style='font:16px sans-serif;padding:24px'>Ouverture du document…</p>");
       try {
-        const rep = await Hub.demanderDonnees("/donnees/document", { comme: Hub.simule() || undefined, feuille, rang: l.rang, colonne: c });
+        const rep = await Noyau.envoyer("donnees", "/donnees/document", { comme: Hub.simule() || undefined, feuille, rang: l.rang, colonne: c });
         if (!rep.ok) { let m = "Document indisponible."; try { m = (await rep.json()).error.message || m; } catch {} throw new Error(m); }
         const url = URL.createObjectURL(await rep.blob()); if (w) w.location.href = url; else location.href = url;
         setTimeout(() => URL.revokeObjectURL(url), 10 * 60e3);
@@ -299,9 +295,7 @@
     if (!sansHistorique) { try { ouverte ? history.replaceState(etat(), "") : history.pushState(etat(), ""); } catch {} }
     const d = $("rg-detail"); d.textContent = "";
     const vue = colonnes(), nomComplet = vue.slice(0, 2).map(c => l[c]).filter(Boolean).join(" ") || "Fiche";
-    const sous = [l["Unité"], l["Annee"] || l["Année"] || l["Année d'adhésion"]].filter(Boolean).join(" · ");
     const btn = (contenu, titre, fn, off, cls) => { const b = el("button", { type: "button", className: "rg-d-btn " + (cls || ""), title: titre, disabled: !!off, onclick: fn }); b.setAttribute("aria-label", titre); typeof contenu === "string" ? (b.innerHTML = contenu) : b.append(contenu); return b; };
-    const ini = nomComplet.split(/\s+/).slice(0, 2).map(m => m.charAt(0)).join("").toUpperCase();
     d.append(el("div", { className: "rg-detail-tete" },
       btn("← Liste", "Retour à la liste", retour, false, "texte"),
       el("span", { className: "rg-d-espace" }),

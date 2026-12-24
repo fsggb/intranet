@@ -5,17 +5,12 @@
   Hub.renderBar(user, "Aide"); Hub.renderTabs("aide", user);
 
   // Messagerie d'aide (présentation inspirée de Google Chat). API : Worker scouthub, jeton de session dans le corps.
-  const API = window.SCOUTHUB_CHAT_API, $ = id => document.getElementById(id);
+  const post = (chemin, data) => Noyau.appeler("chat", "/aide/" + chemin, data), $ = id => document.getElementById(id);
   const fil = $("aide-fil"), texte = $("aide-texte"), form = $("aide-form"), zoneAdmin = $("aide-admin"), zoneEquipe = $("gc-equipe"), pj = $("gc-pj"), fichier = $("gc-fichier");
-  if (!API) { $("gc").hidden = true; return; }
-  const post = async (chemin, data) => {
-    let rep; try { rep = await fetch(API + "/aide/" + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, ...data }) }); } catch { throw Hub.panneReseau(); }
-    const o = await rep.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
-  };
   const admin = user.role === "admin";
   // Contexte technique joint au dossier si un collègue doit reprendre la demande : navigateur, écran et page d'où vient la personne.
   const contexte = { navigateur: navigator.userAgent.slice(0, 200), ecran: innerWidth + " × " + innerHeight, page: (() => { try { const r = new URL(document.referrer); return r.origin === location.origin ? r.pathname.slice(0, 120) : ""; } catch { return ""; } })() };
-  let filAdminInfo = null, id = null, dernier = 0, enCours = false, derniereFrappe = 0, filAdmin = null, interlocuteur = "claude", equipe = [], image = null, dernierJour = "", dernierBulle = null, aFrappe = false;
+  let filAdminInfo = null, id = null, dernier = 0, enCours = false, derniereFrappe = 0, filAdmin = null, interlocuteur = "claude", equipe = [], image = null, dernierJour = "", dernierBulle = null;
   const initiale = n => (String(n || "?").trim()[0] || "?").toUpperCase();
   const heure = t => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   const jourTxt = t => { const d = new Date(t), a = new Date(), h = new Date(Date.now() - 864e5); return d.toDateString() === a.toDateString() ? "Aujourd’hui" : d.toDateString() === h.toDateString() ? "Hier" : d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
@@ -129,7 +124,7 @@
     const bouton = $("aide-envoi"); bouton.disabled = true;
     try {
       const o = await post("envoyer", { fil: filAdmin || id || undefined, texte: t, image: image || undefined, interlocuteur, contexte, humain: id ? undefined : await Hub.jetonHumain() }); id = filAdmin || o.fil;
-      texte.value = ""; texte.style.height = ""; image = null; pj.hidden = true; aFrappe = false; await lire(true);
+      texte.value = ""; texte.style.height = ""; image = null; pj.hidden = true; await lire(true);
     } catch (e) { alert(e.message); } finally { bouton.disabled = false; texte.focus(); }
   });
   texte.addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); form.requestSubmit(); } });

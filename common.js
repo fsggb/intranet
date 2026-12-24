@@ -1,34 +1,19 @@
-// Socle commun des pages ScoutHub : session, appels au serveur, barre de navigation.
-(() => {
+// Interface commune des pages du portail : barre du haut, menu, recherche, images, mode édition. Session, droits et appels aux serveurs : noyau.js.
+// Page gardée en mémoire par un navigateur avant l'arrivée du noyau : il est ajouté ici, puis ce fichier est relu.
+if (!window.Noyau) document.write('<script src="' + new URL("noyau.js", document.currentScript.src).href + '"><\/script><script src="' + document.currentScript.src + '"><\/script>');
+else (() => {
   "use strict";
   // Copies des images du Drive (version GitHub, sans serveur) : « chemin du Drive en minuscules » → fichier du dépôt.
   const IMAGES_LOCALES = {"images/accueil_images/3.documentation.jpg": "images/Accueil_Images-3.Documentation.webp", "images/accueil_images/4.image.082418.jpg": "images/Accueil_Images-4.Image.082418.webp", "images/accueil_images/5.image.121659.jpg": "images/Accueil_Images-5.Image.121659.webp", "images/menu_images/gestion_unite": "images/Menu_images-Gestion_unite.webp", "images/menu_images/comptabilité": "images/Menu_images-Comptabilite.webp", "images/menu_images/procuration": "images/Menu_images-Procuration.webp", "images/menu_images/contact_unite": "images/Menu_images-Contact_unite.webp", "images/menu_images/agenda": "images/Menu_images-Agenda.webp", "images/menu_images/préparation de raids.jpg": "images/Menu_images-Preparation_de_raids.webp"};
-  const TOKEN_KEY = "scouthub.token";
-  const store = {
-    get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
-    set: v => { try { v ? (localStorage.setItem(TOKEN_KEY, v), lierAppareil()) : (localStorage.removeItem(TOKEN_KEY), localStorage.removeItem("scouthub.user"), localStorage.removeItem("scouthub.portail.vue"), localStorage.removeItem("scouthub.outils"), localStorage.removeItem("scouthub.accueil"), localStorage.removeItem("scouthub.lie")); } catch {} }
-  };
   // Racine du portail (adresse de ce script), pour que les pages dans des sous-dossiers (ChatGDB) retrouvent index.html.
-  const ROOT = new URL(".", document.currentScript.src);
-  const USER_KEY = "scouthub.user";
-  // Simulation (administrateur) : « voir le site comme » une adresse. L'état vit dans sessionStorage (cet onglet seulement, jamais
-  // sur disque) ; le profil simulé est gardé à part et n'écrase JAMAIS le profil réel mis en cache.
-  const SIM_KEY = "scouthub.simule", SIM_USER = "scouthub.simule.user";
-  const simule = () => { try { return sessionStorage.getItem(SIM_KEY) || ""; } catch { return ""; } };
-  const cachedUser = () => { try { if (simule()) return JSON.parse(sessionStorage.getItem(SIM_USER) || "null"); return store.get() ? JSON.parse(localStorage.getItem(USER_KEY) || "null") : null; } catch { return null; } };
-  const cacheUser = u => { try { if (simule()) { u ? sessionStorage.setItem(SIM_USER, JSON.stringify(u)) : sessionStorage.removeItem(SIM_USER); return; } u ? localStorage.setItem(USER_KEY, JSON.stringify(u)) : localStorage.removeItem(USER_KEY); } catch {} };
-  // Lectures qui acceptent « comme » (le serveur le refuse à tout autre que l'administrateur, et ne l'accepte jamais sur une écriture).
-  const LEGACY_APPS_SCRIPT = new Set(["google", "codeDemander", "codeVerifier", "me", "logout", "adminList", "adminSetRole", "adminDelete"]);   // actions d'identité que l'ancien serveur sait faire
-  const LECTURES_COMME = new Set(["outils", "entrees", "menu", "rubrique", "credits"]);
-  // « adherent » remplace l'ancien « membre » (même rôle de base, nouveau nom) ; les comptes encore enregistrés sous
-  // l'ancien nom sont traités comme « adherent » ci-dessous (normRole), indépendamment de la mise à jour du serveur.
+  const ROOT = Noyau.RACINE;
+  // La page de connexion est l'accueil DU PORTAIL : « /ChatGDB/ » se termine aussi par index.html, mais n'en est pas un.
+  const surAccueil = () => location.href.split(/[?#]/)[0].replace(/index\.html$/, "") === ROOT.href;
   const ROLE_LABELS = { adherent: "Adhérent", parent: "Parent", chef_unite: "Chef d’unité", chef_groupe: "Chef de groupe", equipe_nationale: "Équipe nationale", admin: "Administrateur" };
-  const ROLE_ORDER = ["adherent", "parent", "chef_unite", "chef_groupe", "equipe_nationale", "admin"];
   // Mention à côté du logo (fixe, ne change pas d'une page à l'autre — reprend « ACCES CHEFS » de l'ancien
   // intranet) : le rôle décide, pas le type de compte. « parent » = accès famille ; les rôles d'encadrement =
   // accès chefs ; le reste (compte Google ou e-mail @fsggb.fr sans rôle particulier) = accès membre.
   const ACCES_LABELS = { adherent: "ACCÈS MEMBRE", parent: "ACCÈS FAMILLE", chef_unite: "ACCÈS CHEFS", chef_groupe: "ACCÈS CHEFS", equipe_nationale: "ACCÈS CHEFS", admin: "ACCÈS ADMIN" };
-  const normRole = r => (!r || r === "membre" || r === "user" ? "adherent" : (ROLE_ORDER.includes(r) ? r : "adherent"));
   const $ = id => document.getElementById(id);
   const say = (el, text, err = false) => { if (!el) return; el.textContent = text; el.classList.toggle("error", err); };
 
@@ -39,60 +24,11 @@
   const masquePerso = id => mesMasquees().includes(id);
   const toggleMasquePerso = id => { const l = mesMasquees(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); try { localStorage.setItem(PERSO_KEY, JSON.stringify(l)); } catch {} };
 
-  // ---------- appareil lié (voir docs/protection-des-donnees.md) ----------
-  // Paire de clés fabriquée sur cet appareil ; la partie privée ne peut être ni lue ni copiée, même par un script. Les demandes sensibles
-  // sont signées : un jeton de session volé ne donne accès ni aux inscriptions, ni aux comptes. Même calcul dans cloudflare/src/noyau/appareil.js.
-  const LIE = "scouthub.lie", b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const SIGNEES = /^\/auth\/(admin\/|assistants(\/|$)|cellule$|ligne\/|entree\/|outil\/|outils\/disposer$|textes\/ecrire$|journal$|habilites$|sessions\/)/;
-  let cleEnCours = null, liaison = null, decalage = 0;
-  const cleAppareil = () => cleEnCours || (cleEnCours = (async () => {
-    const attendre = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
-    const ouvrir = indexedDB.open("scouthub-appareil", 1); ouvrir.onupgradeneeded = () => ouvrir.result.createObjectStore("cles");
-    const b = await attendre(ouvrir), lire = () => attendre(b.transaction("cles").objectStore("cles").get("k"));
-    let k = await lire();
-    if (!k) {
-      const n = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
-      try { await attendre(b.transaction("cles", "readwrite").objectStore("cles").add(n, "k")); } catch { /* un autre onglet vient de la créer */ }
-      k = await lire();
-    }
-    b.close(); return k;
-  })().catch(e => { cleEnCours = null; throw e; }));
-  // Confie la partie publique au serveur, une fois par session (le marqueur ne contient que la fin du jeton).
-  function lierAppareil() {
-    const t = store.get(); if (!t || !window.SCOUTHUB_AUTH_API || !window.indexedDB || !window.crypto || !crypto.subtle) return Promise.resolve();
-    const marque = t.slice(-10); try { if (localStorage.getItem(LIE) === marque) return Promise.resolve(); } catch {}
-    if (liaison && liaison.t === t) return liaison.p;
-    const p = (async () => {
-      const { x, y } = await crypto.subtle.exportKey("jwk", (await cleAppareil()).publicKey);
-      const r = await fetch(window.SCOUTHUB_AUTH_API + "/auth/cle/lier", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: t, cle: { x, y } }) });
-      if ((await r.json()).ok) { try { localStorage.setItem(LIE, marque); } catch {} } else liaison = null;
-    })().catch(() => { liaison = null; });
-    liaison = { t, p }; return p;
-  }
-  async function signer(chemin, data) {
-    const corps = JSON.stringify(data);
-    try {
-      await lierAppareil();
-      const t = Date.now() + decalage, s = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, (await cleAppareil()).privateKey, new TextEncoder().encode(t + "\n" + chemin + "\n" + corps));
-      return corps.slice(0, -1) + "," + JSON.stringify({ preuve: { t, s: b64u(s) } }).slice(1);
-    } catch { return corps; }   // navigateur sans coffre de clés : le serveur décide
-  }
-  // Envoi signé. Horloge de l'appareil décalée : le serveur donne l'heure juste, un second essai suffit.
-  async function envoyerSigne(base, chemin, data, type) {
-    const envoi = async () => fetch(base + chemin, { method: "POST", headers: { "Content-Type": type || "application/json" }, body: await signer(chemin, data), cache: "no-store" });
-    const r = await envoi(); if (r.status !== 403) return r;
-    const o = await r.clone().json().catch(() => null), code = o && o.error && o.error.code;
-    if (code === "heure") { decalage = +o.error.heure - Date.now(); return envoi(); }
-    if (code === "appareil") { try { localStorage.removeItem(LIE); } catch {} }
-    return r;
-  }
-
   const Hub = window.Hub = {
-    // Serveur des inscriptions : toujours par ici (demande signée, simulation comprise si « comme » est donné).
-    demanderDonnees: (chemin, corps) => envoyerSigne(window.SCOUTHUB_DONNEES_API, chemin, { token: store.get(), ...corps }),
-    $, say, store, user: null, root: ROOT.href, ROLE_LABELS, ROLE_ORDER, ACCES_LABELS,
+    $, say, user: null, root: ROOT.href, ROLE_LABELS, ACCES_LABELS, ROLE_ORDER: Noyau.ROLES, normRole: Noyau.normRole,
+    simule: Noyau.simulation.adresse, cachedUser: Noyau.profil, cacheUser: Noyau.garderProfil, surIntranet: Noyau.surIntranet, panneReseau: Noyau.panne,
     // Vrai si l'utilisateur a au moins le rôle demandé (« parent » n'est pas au-dessus de « membre » : voir ChatGDB/docs/projet-chatgdb.md).
-    can: (user, min) => !min || min === "public" || (!!user && ROLE_ORDER.indexOf(normRole(user.role)) >= ROLE_ORDER.indexOf(normRole(min))), cachedUser, cacheUser, normRole,
+    can: (user, min) => !min || min === "public" || (!!user && Noyau.auMoins(user.role, min)),
     // Vrai pour un compte @fsggb.fr (Google Workspace de la fédération, ou code e-mail @fsggb.fr) ; faux pour un
     // compte Google personnel externe (« ACCÈS MEMBRE » ouvert à tous : voir auth.js). Sert à réserver les
     // applications « protege » (ChatGDB, bibliothèque…) aux membres de la fédération, pas à quiconque se connecte.
@@ -101,10 +37,9 @@
     // Sur l'intranet (Cloudflare), le Worker contrôle l'accès AVANT d'envoyer les pages : il lit un cookie de session. Après
     // une connexion (ou à chaque ouverture de l'accueil avec une session valide), on lui confie le jeton pour qu'il le pose.
     async sessionIntranet() {
-      if (!window.SCOUTHUB_INTRANET || location.hostname !== window.SCOUTHUB_INTRANET || !store.get()) return;
-      try { await fetch("/_session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: store.get() }), credentials: "same-origin", cache: "no-store" }); } catch { /* sans réseau : sans importance */ }
+      if (!Noyau.surIntranet() || !Noyau.session.jeton()) return;
+      try { await fetch("/_session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Noyau.session.jeton() }), credentials: "same-origin", cache: "no-store" }); } catch { /* sans réseau : sans importance */ }
     },
-    simule,
     // Image de fond d'une carte (Drive, servie par l'intranet seulement ; hors intranet : le dégradé habituel). Chargée en différé.
     // Adresse d'une image du Drive (« Images/… ») : servie par l'intranet ; sur la version GitHub, copie du dépôt si elle existe, sinon demandée à l'intranet (poserImage).
     urlImage(chemin) {
@@ -112,12 +47,11 @@
       if (!/^images\//i.test(p)) return "";
       return (!Hub.surIntranet() && IMAGES_LOCALES[p.toLowerCase()]) || (window.SCOUTHUB_INTRANET ? "/img/" + p.split("/").map(encodeURIComponent).join("/") : "");
     },
-    surIntranet: () => !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET,
     // Fichier que seul l'intranet sait servir (/img/, /miniature/, /taille/, /fichier/). Depuis la version GitHub, la session est jointe à la demande :
     // l'intranet applique les mêmes droits que sur ses propres pages.
     fichierIntranet(chemin) {
       if (Hub.surIntranet()) return fetch(chemin, { credentials: "same-origin" });
-      const j = store.get(); return fetch("https://" + window.SCOUTHUB_INTRANET + chemin, { credentials: "omit", headers: j ? { Authorization: "Bearer " + j } : {} });
+      const j = Noyau.session.jeton(); return fetch("https://" + window.SCOUTHUB_INTRANET + chemin, { credentials: "omit", headers: j ? { Authorization: "Bearer " + j } : {} });
     },
     // Version GitHub : image lue une fois, gardée sur l'appareil (visible hors ligne, relue au bout d'un jour). Renvoie une adresse affichable.
     imageDistante(u) {
@@ -153,13 +87,7 @@
     fondCarte(carte, image) { Hub.photo(carte, Hub.urlImage(image)); },
     // Petit rond qui tourne + texte, pour toute zone en cours de chargement.
     chargement(texte) { const d = document.createElement("div"); d.className = "zone-chargement"; d.setAttribute("role", "status"); d.append(Object.assign(document.createElement("span"), { className: "chargement" }), Object.assign(document.createElement("span"), { textContent: texte || "Chargement…" })); return d; },
-    // Entrer dans la simulation : l'adresse est vérifiée par le serveur (administrateur seulement) avant de rien changer.
-    async simulerComme(email) {
-      const e = String(email || "").trim().toLowerCase(); if (!e) throw new Error("Choisissez une adresse.");
-      let o; try { sessionStorage.setItem(SIM_KEY, e); sessionStorage.removeItem(SIM_USER); o = await Hub.call("profil", { comme: e }); } catch (x) { try { sessionStorage.removeItem(SIM_KEY); } catch {} throw x; }
-      try { sessionStorage.setItem(SIM_USER, JSON.stringify(o.user)); } catch {}
-    },
-    quitterSimulation() { try { sessionStorage.removeItem(SIM_KEY); sessionStorage.removeItem(SIM_USER); } catch {} location.href = ROOT.href + "admin.html"; },
+    quitterSimulation() { Noyau.simulation.quitter(); location.href = ROOT.href + "admin.html"; },
     // Rond de profil : la photo Google si elle charge, sinon les initiales sur fond doré bien lisible (jamais un rond vide).
     avatar(user, classe) {
       const a = document.createElement(classe === "tb-avatar" ? "a" : "span"); a.className = classe;
@@ -171,59 +99,18 @@
     mesMasquees, masquePerso, toggleMasquePerso,
     // Prénom pour l'accueil : le vrai prénom Google (user.name) si on l'a, sinon on le devine dans l'adresse.
     prenom: user => { const n = (user && user.name || "").trim().split(/\s+/)[0] || (user && user.email || "").split("@")[0].split(/[._-]+/)[0] || ""; return n.charAt(0).toUpperCase() + n.slice(1); },
-    get token() { return store.get(); },
+    get token() { return Noyau.session.jeton(); },
     here: () => location.pathname.split("/").pop() || "index.html",
 
-    // Identité (Google, code, « moi », déconnexion, gestion des comptes) : bascule vers le nouveau serveur Cloudflare
-    // (cloudflare/src/identite/), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
-    // reste (portail, ChatGDB, boutique…) continue d'appeler Apps Script via SCOUTHUB_API, inchangé ci-dessous.
-    IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
-      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", adminArbre: "/auth/admin/arbre", adminDroits: "/auth/admin/droits", appCode: "/auth/app/code", appListe: "/auth/app/liste", appRevoquer: "/auth/app/revoquer", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete", adminDeconnecter: "/auth/admin/deconnecter", sessionsFermer: "/auth/sessions/fermer" },
-
-    // Panne de réseau : à ne JAMAIS confondre avec une session expirée (une coupure de quelques secondes déconnectait la personne).
-    panneReseau: () => Object.assign(new Error(navigator.onLine === false ? "Vous êtes hors ligne : cette action demande le réseau." : "Serveur injoignable."), { reseau: true }),
-
-    // Lectures courantes : gardées (chiffrées) sur l'appareil par hors-ligne.js et rendues quand le réseau manque.
-    call: (action, data = {}) => Hub.hl ? Hub.hl.course(action, data, () => Hub.appel(action, data)) : Hub.appel(action, data),
-    async appel(action, data = {}) {
-      if (simule()) {
-        if (action === "me") return { ok: true, user: (await Hub.call("profil", { comme: simule() })).user };
-        if (LECTURES_COMME.has(action) && !data.comme) data = { ...data, comme: simule() };
-      }
-      let chemin = Hub.IDENTITE[action];
-      // Version GitHub (pas de serveur Cloudflare) : l'identité d'origine reste sur Apps Script ; les fonctions propres à
-      // l'intranet (outils dynamiques, inscriptions, simulation…) n'existent pas ici et le disent clairement.
-      if (chemin && !window.SCOUTHUB_AUTH_API) {
-        if (!LEGACY_APPS_SCRIPT.has(action)) throw new Error("Disponible sur l’intranet seulement.");
-        chemin = "";
-      }
-      // ChatGDB sur l'intranet : crédits et paramètres de conversation viennent de Cloudflare, plus d'Apps Script.
-      if (!chemin && window.SCOUTHUB_CHAT_API && (action === "credits" || action === "rapide" || action === "outil")) {
-        let rep; try { rep = await fetch(window.SCOUTHUB_CHAT_API + "/chatgdb/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: store.get(), ...data }) }); } catch { throw Hub.panneReseau(); }
-        let o; try { o = await rep.json(); } catch { throw new Error("Réponse invalide du serveur."); }
-        if (!o.ok) { const m = o.error && o.error.message ? o.error.message : o.error; if (/Session expirée/.test(m || "") && Hub.here() !== "index.html") Hub.toLogin(); throw new Error(m || "Erreur."); }
-        return o;
-      }
-      const API = chemin ? window.SCOUTHUB_AUTH_API : window.SCOUTHUB_API;
-      if (!API) throw new Error(chemin ? "La nouvelle connexion n’est pas encore configurée." : "Le serveur de l’intranet n’est pas encore configuré.");
-      let res;
-      try {
-        if (chemin && SIGNEES.test(chemin)) res = await envoyerSigne(API, chemin, { action, token: store.get(), ...data }, "text/plain;charset=utf-8");
-        else res = await fetch(API + (chemin || ""), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action, token: store.get(), ...data }) });
-      } catch { throw Hub.panneReseau(); }
-      let out; try { out = await res.json(); } catch { throw new Error("Réponse invalide du serveur."); }
-      if (!out.ok) {
-        const message = out.error && out.error.message ? out.error.message : out.error;
-        if (/Session expirée/.test(message || "") && Hub.here() !== "index.html") Hub.toLogin();
-        throw new Error(message || "Erreur.");
-      }
-      if (action === "outils" && !data.comme) { try { localStorage.setItem("scouthub.outils", JSON.stringify({ t: Date.now(), outils: out.outils })); } catch {} }   // liste de la feuille, pour les menus et ChatGDB
-      return out;
+    // Une action du serveur (table ACTIONS de noyau.js). Les lectures courantes sont gardées (chiffrées) sur l'appareil par hors-ligne.js et rendues quand le réseau manque.
+    async call(action, data = {}) {
+      const appel = () => Noyau.action(action, data);
+      try { return await (Hub.hl ? Hub.hl.course(action, data, appel) : appel()); }
+      catch (e) { if (e.expiree && !surAccueil()) Hub.toLogin(); throw e; }
     },
 
     toLogin() {
-      store.set(null); if (Hub.hl) Hub.hl.effacer();
+      Noyau.session.fermer(); if (Hub.hl) Hub.hl.effacer();
       // Hors du dossier de ScoutHub (ex. /ChatGDB/ publié ailleurs) : adresse absolue du site ; dedans : adresse relative au portail.
       const rel = location.pathname.startsWith(ROOT.pathname) ? location.pathname.slice(ROOT.pathname.length) : location.pathname;
       location.replace(ROOT.href + "index.html?next=" + encodeURIComponent(rel + location.search));
@@ -234,9 +121,9 @@
       if (choisir !== true && !confirm("Se déconnecter de l’intranet ?")) return;
       // Intranet : le Worker efface ses cookies (HttpOnly, hors de portée de la page) et révoque la session. À faire AVANT l'appel
       // ci-dessous : une fois la session révoquée, il répondrait « connexion requise » sans rien effacer.
-      if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) { try { await fetch("/_deconnexion", { method: "POST", credentials: "same-origin", redirect: "manual", cache: "no-store" }); } catch {} }
-      try { if (store.get()) await Hub.call("logout"); } catch {}
-      store.set(null); if (Hub.hl) await Hub.hl.effacer();
+      if (Noyau.surIntranet()) { try { await fetch("/_deconnexion", { method: "POST", credentials: "same-origin", redirect: "manual", cache: "no-store" }); } catch {} }
+      try { if (Noyau.session.jeton()) await Noyau.action("logout"); } catch {}
+      Noyau.session.fermer(); if (Hub.hl) await Hub.hl.effacer();
       location.replace(ROOT.href + "index.html" + (choisir === true ? "?choisir=1" : ""));
     },
 
@@ -262,9 +149,9 @@
 
     // Vérifie la session ; renvoie l'utilisateur ou redirige vers la connexion. N'affiche <main> qu'en cas de succès.
     async requireUser({ admin = false } = {}) {
-      if (!store.get()) { Hub.toLogin(); return null; }
-      try { Hub.user = (await Hub.call("me")).user; cacheUser(Hub.user); }
-      catch (e) { Hub.user = e && e.reseau ? cachedUser() : null; if (!Hub.user) { Hub.toLogin(); return null; } }   // réseau coupé : on garde la session
+      if (!Noyau.session.jeton()) { Hub.toLogin(); return null; }
+      try { Hub.user = (await Hub.call("me")).user; Noyau.garderProfil(Hub.user); }
+      catch (e) { Hub.user = e && e.reseau ? Noyau.profil() : null; if (!Hub.user) { Hub.toLogin(); return null; } }   // réseau coupé ou serveur en panne : on garde la session
       if (admin && Hub.user.role !== "admin") { location.replace(ROOT.href + "index.html"); return null; }
       Hub.montrerMain();
       return Hub.user;
@@ -376,7 +263,7 @@
       const rendre = () => {
         const q = plat(champ.value.trim()); liste.textContent = "";
         if (q.length < 2) { liste.hidden = true; return; }
-        if (!docs && !chargeDocs && Hub.user && window.SCOUTHUB_AUTH_API) { chargeDocs = true; Hub.call("entrees", { section: "documentation" }).then(o => { docs = o.entrees || []; rendre(); }).catch(() => { docs = []; }); }
+        if (!docs && !chargeDocs && Hub.user) { chargeDocs = true; Hub.call("entrees", { section: "documentation" }).then(o => { docs = o.entrees || []; rendre(); }).catch(() => { docs = []; }); }
         const trouves = sources().filter(x => plat(x.nom + " " + x.desc).includes(q)).slice(0, 8);
         if (!trouves.length) { liste.hidden = true; return; }
         trouves.forEach(x => {
@@ -403,7 +290,7 @@
 
     // Mode édition (administrateur) : tant qu'il est désactivé, la page se comporte normalement (un clic ouvre l'outil, rien ne se déplace) ;
     // activé, on peut glisser, double-cliquer pour renommer, faire un clic droit, et un clic sur un outil ne l'ouvre plus.
-    edition() { try { return !matchMedia("(max-width: 820px)").matches && localStorage.getItem("scouthub.edition") === "1" && !!Hub.user && Hub.normRole(Hub.user.role) === "admin" && !simule(); } catch { return false; } },
+    edition() { try { return !matchMedia("(max-width: 820px)").matches && localStorage.getItem("scouthub.edition") === "1" && !!Hub.user && Hub.normRole(Hub.user.role) === "admin" && !Hub.simule(); } catch { return false; } },
     basculerEdition() { try { localStorage.setItem("scouthub.edition", Hub.edition() ? "0" : "1"); } catch {} location.reload(); },
 
 
@@ -444,7 +331,7 @@
     // connexion). GitHub : ChatGDB et SoLeadWorks (ancien dossier « CathIA ») sont des sites voisins, pas des dossiers du portail.
     adresseOutil(u) {
       u = String(u || "");
-      if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET)
+      if (Noyau.surIntranet())
         return u.replace(/^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//, "$1/").replace(/^https:\/\/fsggb\.github\.io\/SoLeadWorks(?:\/|$)/, "CathIA/");
       return u.replace(/^ChatGDB\//, "https://fsggb.github.io/ChatGDB/").replace(/^https:\/\/fsggb\.github\.io\/CathIA\//, "https://fsggb.github.io/SoLeadWorks/");
     },
@@ -453,7 +340,7 @@
     async appsMenu() {
       try { if (window.Portail && Portail.model && Portail.model.apps) return Portail.model.apps; } catch {}
       try { const m = (JSON.parse(localStorage.getItem("scouthub.portail.vue") || "null") || {}).m; if (m && m.apps && m.apps.length) return m.apps; } catch {}
-      const intra = !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
+      const intra = Noyau.surIntranet();
       const o = await Hub.call("outils");
       return (o.outils || []).filter(t => t.lien && !t.masque).map(t => ({
         id: String(t.nom || "").toLowerCase(), nom: String(t.nom).slice(0, 40), fede: !!t.fede, fsspx: !!t.fsspx, vignette: String(t.vignette || ""), masque: false,
@@ -482,11 +369,11 @@
     // Bandeau permanent pendant une simulation : on sait toujours qui on est « censé » être, et on peut en sortir d'un clic.
     bandeauSimulation(user) {
       document.getElementById("sim-bandeau")?.remove();
-      const bar = $("bar"); if (!simule() || !bar) return;
+      const bar = $("bar"); if (!Hub.simule() || !bar) return;
       const b = document.createElement("div"); b.id = "sim-bandeau"; b.setAttribute("role", "status");
       const role = Hub.ROLE_LABELS[Hub.normRole(user && user.role)] || "";
-      b.title = "Simulation : vous voyez le site comme " + simule() + " (" + role + "). Lecture seule.";
-      b.append(Object.assign(document.createElement("span"), { className: "sim-texte", textContent: "Simulation · " }), Object.assign(document.createElement("b"), { textContent: simule() }));
+      b.title = "Simulation : vous voyez le site comme " + Hub.simule() + " (" + role + "). Lecture seule.";
+      b.append(Object.assign(document.createElement("span"), { className: "sim-texte", textContent: "Simulation · " }), Object.assign(document.createElement("b"), { textContent: Hub.simule() }));
       const q = Object.assign(document.createElement("button"), { type: "button", textContent: "Quitter", title: "Quitter la simulation" }); q.onclick = () => Hub.quitterSimulation(); b.append(q);
       const avatar = bar.querySelector(".tb-avatar"); if (avatar) bar.insertBefore(b, avatar); else bar.append(b);
     },
@@ -600,17 +487,17 @@
       const lignes = Hub.feuilleAccueil(), cite = page => !lignes || lignes.some(l => Hub.pageAccueil(l) === page);
       const t = Hub.TABS.filter(([id, , page]) => id === "accueil" || id === "outils" || (cite(page) && ((id === "documentation" && membre) || (id === "inscriptions" && chef && membre))));
       if (chef && cite("partage.html")) t.push(["partage", "Partage", "partage.html"]);
-      let outils = null; try { outils = simule() ? null : JSON.parse(localStorage.getItem("scouthub.outils")).outils; } catch {}
+      let outils = null; try { outils = Hub.simule() ? null : JSON.parse(localStorage.getItem("scouthub.outils")).outils; } catch {}
       if (chef && (!outils || outils.some(o => /(^|\/)ChatGDB\/?$/.test(String(o.lien || "").split("?")[0])))) t.push(["chatgdb", "ChatGDB", new URL("../ChatGDB/", ROOT).pathname]);   // vraie page du portail (plus d'iframe)
       return t;
     },
     // Onglet « Accueil » de la feuille (nom, lien, image) : dernière lecture gardée, relue en arrière-plan au plus toutes les 5 minutes.
-    feuilleAccueil() { try { return simule() ? null : JSON.parse(localStorage.getItem("scouthub.accueil")).lignes || null; } catch { return null; } },
+    feuilleAccueil() { try { return Hub.simule() ? null : JSON.parse(localStorage.getItem("scouthub.accueil")).lignes || null; } catch { return null; } },
     async lireAccueil(force) {
       let vu = null; try { vu = JSON.parse(localStorage.getItem("scouthub.accueil")); } catch {}
-      if (!force && !simule() && vu && Date.now() - vu.t < 300000) return vu.lignes;
+      if (!force && !Hub.simule() && vu && Date.now() - vu.t < 300000) return vu.lignes;
       const lignes = (await Hub.call("menu", { menu: "Accueil" })).rubriques;
-      if (!simule()) { try { localStorage.setItem("scouthub.accueil", JSON.stringify({ t: Date.now(), lignes })); } catch {} }
+      if (!Hub.simule()) { try { localStorage.setItem("scouthub.accueil", JSON.stringify({ t: Date.now(), lignes })); } catch {} }
       return lignes;
     },
     // Page d'une ligne de « Accueil » : « #view=Nom » (adresse d'une vue AppSheet) → la page du même nom ici ; une adresse https ou une page relative → telle quelle.
@@ -621,38 +508,22 @@
       return /^https:\/\/[^\s"'<>\\]+$/.test(lien) || /^[\w-]+\.html(\?[\w=&%.-]*)?$/.test(lien) ? lien : "";
     },
     TABS: [["accueil", "Accueil", "index.html"], ["outils", "Outils", "outils.html"], ["documentation", "Documentation", "documentation.html"], ["inscriptions", "Inscriptions", "inscriptions.html"]],
-    // Barre du bas intelligente (toutes les pages) : elle se range en descendant dans la page, revient dès qu'on remonte ou en bas de page.
-    masquageBarreBas(nav) {
-      if (Hub._scrollBas) removeEventListener("scroll", Hub._scrollBas);
-      let y = scrollY, cache = false;
-      Hub._scrollBas = () => {
-        const n = document.querySelector(".bottom-tabs"); if (!n) return;
-        const d = scrollY - y, fin = innerHeight + scrollY >= document.documentElement.scrollHeight - 8;
-        if (Math.abs(d) < 6) return;
-        const veut = d > 0 && scrollY > 80 && !fin; if (veut !== cache) { cache = veut; n.classList.toggle("rangee", cache); }
-        y = scrollY;
-      };
-      addEventListener("scroll", Hub._scrollBas, { passive: true });
-    },
     renderTabs(actif, user) {
       Hub._actif = actif;
       Hub.renderFil(Hub.filParDefaut(actif));   // fil d'Ariane de la page (les pages à niveaux multiples le remplacent ensuite)
-      document.querySelectorAll(".bottom-tabs").forEach(n => n.remove());   // plus de barre du bas : les entrées sont dans le panneau latéral (tiroir ☰)
       Hub.renderRail(user, actif);
       // La feuille a changé (rubrique ajoutée ou retirée) : le menu suit, sans recharger la page.
-      if (user && window.SCOUTHUB_AUTH_API) { const avant = JSON.stringify(Hub.tabs(user)); Hub.lireAccueil().then(() => { if (Hub._actif === actif && JSON.stringify(Hub.tabs(user)) !== avant) Hub.renderRail(user, actif); }).catch(() => {}); }
+      if (user) { const avant = JSON.stringify(Hub.tabs(user)); Hub.lireAccueil().then(() => { if (Hub._actif === actif && JSON.stringify(Hub.tabs(user)) !== avant) Hub.renderRail(user, actif); }).catch(() => {}); }
     }
   };
   try { window.matchMedia("(min-width:880px)").addEventListener("change", () => Hub.placerRecherche()); } catch {}
   // Liste des outils (feuille) pas encore sur l'appareil : lue une fois, pour que les menus et ChatGDB la connaissent même sans passer par la page Outils.
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".rg-lat-bascule"); if (b) b.setAttribute("aria-expanded", String(b.closest(".rg-lateral").classList.toggle("ouvert"))); });   // filtres repliables sur téléphone
-  if (store.get()) setTimeout(lierAppareil, 800);
-  try { if (store.get() && window.SCOUTHUB_AUTH_API && !simule() && !localStorage.getItem("scouthub.outils")) setTimeout(() => { if (!localStorage.getItem("scouthub.outils")) Hub.call("outils").catch(() => {}); }, 1500); } catch {}
+  try { if (Noyau.session.jeton() && !Hub.simule() && !localStorage.getItem("scouthub.outils")) setTimeout(() => { if (!localStorage.getItem("scouthub.outils")) Hub.call("outils").catch(() => {}); }, 1500); } catch {}
 
   // ===== Textes modifiables (administrateur) : double-clic sur n'importe quel texte de l'interface =====
   // Les textes modifiés sont rangés sur le serveur (« texte d'origine » → « texte affiché ») et appliqués à tout le monde.
   (function textesModifiables() {
-    if (!window.SCOUTHUB_AUTH_API) return;      // version GitHub seule : pas de serveur pour les ranger
     const CLE = "scouthub.textes", IGNORE = "script,style,input,textarea,select,svg,code,pre,[data-app],[data-titre],.tb-search,.rs-liste,#hello,.ex-item,#bar,.fil,.rail,.bottom-tabs,nav,table,#apps-barre,.ctx-menu,dialog,[data-donnee]";   // seulement les textes du contenu des pages
     let map = {}; try { map = JSON.parse(localStorage.getItem(CLE) || "{}") || {}; } catch {}
     // Seuls les textes qui viennent des feuilles du classeur (boutons de l\u2019accueil, rubriques des menus, contenu de Documentation) se modifient.
@@ -697,7 +568,6 @@
       el.addEventListener("blur", () => fin(true), { once: true });
       el.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); el.blur(); } else if (e.key === "Escape") { e.preventDefault(); fini = true; el.contentEditable = "false"; el.removeAttribute("contenteditable"); el.classList.remove("texte-edite"); el.textContent = map[orig] !== undefined ? map[orig] : orig; } });
     }
-    let attente = null;
     function activer() {
       if (document.body.classList.contains("edition-textes")) return;
       document.body.classList.add("edition-textes");

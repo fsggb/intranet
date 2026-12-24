@@ -90,7 +90,7 @@ gain jugé trop faible. À reconsidérer seulement si un vrai besoin apparaît.
 1. Porter `transcrire`, `app`/`donnees`, `portailLire`/`Ecrire`, `passe`/`passeLire`/`boutique`, `memoire`,
    `consommation`, `ping`, `aide_envoyer` (dans cet ordre, du plus simple au plus couplé à ChatGDB).
 2. Ajouter l'accès Drive direct (API REST, même compte de service) pour la bibliothèque et le cahier de soins.
-3. Basculer `common.js`/`config.js` (`window.SCOUTHUB_API`) sur le Worker ; retirer `backend/Code.gs`
+3. Basculer `common.js`/`config.js` (aujourd'hui : `window.SCOUTHUB_AUTH_API`) sur le Worker ; retirer `backend/Code.gs`
    seulement quand plus aucune route n'y renvoie.
 4. Dépôts privés + déploiement Cloudflare sur domaine propre : chantier séparé, pas commencé.
 

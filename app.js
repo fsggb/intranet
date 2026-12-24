@@ -1,10 +1,9 @@
 (() => {
   "use strict";
   { const d = document.getElementById("auth-autre"); if (d && !window.SCOUTHUB_GOOGLE_CLIENT_ID) d.open = true; }
-  const { $, say, store } = Hub;
+  const { $, say } = Hub, { session } = Noyau;
   // ---------- connexion : Google ou code à 6 chiffres reçu par e-mail (aucune inscription, aucun mot de passe) ----------
   let sentTo = "", resendTimer = 0;
-  const DOMAINE = /^[^@\s]+@fsggb\.fr$/i;
   function step(n) {
     $("step-mail").hidden = n !== 1; $("step-code").hidden = n !== 2; say($("auth-status"), "");
     document.querySelector(".auth-main").classList.toggle("etape-code", n === 2);
@@ -29,7 +28,7 @@
     $("code-submit").disabled = true; say($("auth-status"), "Vérification…");
     try {
       const out = await Hub.call("codeVerifier", { email: sentTo, code });
-      store.set(out.token); Hub.user = out.user; Hub.cacheUser(out.user); $("code").value = ""; enter();
+      session.ouvrir(out.token); Hub.user = out.user; Hub.cacheUser(out.user); $("code").value = ""; enter();
     } catch (e) { say($("auth-status"), e.message, true); $("code").select(); }
     finally { $("code-submit").disabled = false; }
   }
@@ -59,7 +58,7 @@
   let googleReady = false;
   function setupGoogle() {
     const id = window.SCOUTHUB_GOOGLE_CLIENT_ID;
-    if (!id || !window.SCOUTHUB_API || googleReady) return;
+    if (!id || googleReady) return;
     googleReady = true;
     const s = Object.assign(document.createElement("script"), { src: "https://accounts.google.com/gsi/client", async: true });
     s.onload = () => {
@@ -72,7 +71,7 @@
             // Photo de compte Google (out.user.picture) : vérifiée et renvoyée par le serveur (auth.js), qui l'a
             // lue dans le jeton Google et conservée en base — pas besoin de la relire côté client.
             const out = await Hub.call("google", { credential: resp.credential });
-            store.set(out.token); Hub.user = out.user; Hub.cacheUser(out.user); enter();
+            session.ouvrir(out.token); Hub.user = out.user; Hub.cacheUser(out.user); enter();
           } catch (e) { say($("auth-status"), e.message, true); }
         }
       });
@@ -92,7 +91,6 @@
     }
     Hub.renderBar(null, "Connexion");
     $("home").hidden = true; $("auth").hidden = false;
-    if (!window.SCOUTHUB_API) say($("auth-status"), "Le serveur de l’intranet n’est pas encore configuré (config.js).", true);
     if ($("auth-autre").open) setTimeout(() => $("email").focus(), 0);   // le champ est dans un volet replié : rien à cibler tant qu'il n'est pas ouvert
   }
 
@@ -126,12 +124,12 @@
   // e-mail @fsggb.fr reste proposée.
   // Seul l'onglet Outils reste accessible sans compte (outils.html/outils.js, inchangé) : l'accueil (tableau de
   // bord) demande désormais une connexion, comme Documentation et Inscriptions (onglet.js).
-  if (store.get() && window.SCOUTHUB_API) {
+  if (session.jeton()) {
     // Affichage immédiat avec l'utilisateur mémorisé, vérification de la session en arrière-plan.
     Hub.user = Hub.cachedUser();
     if (Hub.user) showHome(); // sinon : on attend la vérification de la session (showAuth déjà affiché ci-dessous)
     else showAuth();
     Hub.call("me").then(o => { Hub.user = o.user; Hub.cacheUser(o.user); enter(); })
-      .catch(e => { if (e && e.reseau && Hub.user) return; if (!(e && e.reseau)) store.set(null); Hub.user = null; showAuth(); });
+      .catch(e => { if (e && e.reseau && Hub.user) return; if (!(e && e.reseau)) session.fermer(); Hub.user = null; showAuth(); });
   } else showAuth();
 })();

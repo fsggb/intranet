@@ -14,5 +14,5 @@
     document.querySelectorAll(".guide details").forEach(d => { const ok = !q || cle(d.textContent).includes(q); d.hidden = !ok; if (ok) n++; if (q.length > 2 && ok) d.open = true; });
     $("guide-vide").hidden = n > 0;
   };
-  if (Hub.store.get()) { try { { const o = await Hub.call("me"); Hub.cacheUser(o.user); afficher(o.user); } } catch { /* serveur injoignable : le guide reste lisible */ } }
+  if (Hub.token) { try { const o = await Hub.call("me"); Hub.cacheUser(o.user); afficher(o.user); } catch { /* serveur injoignable : le guide reste lisible */ } }
 })();

@@ -54,9 +54,9 @@
   let ouvert = false;
   async function ouvrir() {
     if (ouvert) return; ouvert = true; installation(); etats(); applications().catch(e => message(e.message));
-    if (!window.SCOUTHUB_DONNEES_API || Hub.simule()) return;
-    let m = null; try { m = await (await Hub.demanderDonnees("/donnees/moi")).json(); } catch {}
-    if (hl.reglages().inscriptions || (m && m.ok && m.feuilles.length)) { $("hl-ligne-ins").hidden = false; $("hl-ins-note").hidden = false; }
+    if (Hub.simule()) return;
+    let m = null; try { m = await Noyau.appeler("donnees", "/donnees/moi"); } catch {}
+    if (hl.reglages().inscriptions || (m && m.feuilles.length)) { $("hl-ligne-ins").hidden = false; $("hl-ins-note").hidden = false; }
   }
   addEventListener("hl-ouvrir", ouvrir);
   if (location.hash === "#horsligne") ouvrir();

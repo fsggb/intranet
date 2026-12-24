@@ -14,6 +14,7 @@ Règles décidées par le responsable. Elles priment sur les autres documents en
 | Applications, sections, textes affichés | feuille Google de l'intranet | modifiable sans développeur |
 | Inscriptions, comptes, droits, journaux | base Cloudflare, chiffrée pour les inscriptions | **données de personnes : jamais dans GitHub** |
 
+- **Une règle est écrite à un seul endroit** : session, droits, signature et accès à Google sont dans le noyau commun ([noyau.md](noyau.md)) ; aucun fichier ne les réécrit.
 - Services externes utilisés aujourd'hui, et rien d'autre : GitHub, Cloudflare, Google (connexion, feuille, Drive, e-mails), Anthropic (IA).
 
 ## 2. La feuille Google décide de l'affichage

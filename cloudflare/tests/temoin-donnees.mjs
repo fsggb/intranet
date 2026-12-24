@@ -2,7 +2,7 @@
 // Même usage que temoin.mjs.
 import { d1 } from "./base-d1.mjs"; import crypto from "node:crypto"; import { resolve } from "node:path"; import fs from "node:fs"; import { registerHooks } from "node:module";
 const R = resolve(process.argv[2] || new URL("../..", import.meta.url).pathname);
-registerHooks({ load: (u, c, n) => u.endsWith("files.json") ? { format: "module", shortCircuit: true, source: "export default {'index.html':{type:'text',data:'<p>accueil</p>'},'config.js':{type:'text',data:'window.SCOUTHUB_API = 1;\\nwindow.SECRET_INTERNE = 2;'},'registre.html':{type:'text',data:'<p>registre</p>'},'common.js':{type:'text',data:'1'},'assets/x.png':{type:'b64',data:'AAAA'}}" } : n(u, c) });
+registerHooks({ resolve: (s, c, n) => s.endsWith("files.json") ? { url: "fichiers:files.json", shortCircuit: true } : n(s, c), load: (u, c, n) => u.endsWith("files.json") ? { format: "module", shortCircuit: true, source: "export default {'index.html':{type:'text',data:'<p>accueil</p>'},'config.js':{type:'text',data:'window.SCOUTHUB_API = 1;\\nwindow.SECRET_INTERNE = 2;'},'registre.html':{type:'text',data:'<p>registre</p>'},'common.js':{type:'text',data:'1'},'assets/x.png':{type:'b64',data:'AAAA'}}" } : n(u, c) });
 const T0 = Date.UTC(2026, 11, 20, 12); let tic = 0; Date.now = () => T0 + (tic += 1); console.error = console.warn = () => {};
 const auth = (await import(R + "/cloudflare/auth/index.js")).default, don = (await import(R + "/cloudflare/donnees/index.js")).default, intra = (await import(R + "/cloudflare/intranet/src/index.js")).default;
 const cle = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } }).privateKey;

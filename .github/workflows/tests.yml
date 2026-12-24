@@ -1,0 +1,23 @@
+name: Vérifications
+
+# À chaque modification : syntaxe, politique de sécurité des pages, adresses du serveur, réponses du serveur et contrôles de sécurité (cloudflare/tests).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/verifier-syntaxe.mjs
+      - run: node scripts/csp.mjs --verifier
+      - run: node scripts/verifier-routes.mjs
+      - run: node cloudflare/tests/verifier.mjs

@@ -21,8 +21,8 @@ domaine propre (nom à venir) — ce second point n'est pas encore commencé.
 
 | Action | Statut | Où ça va |
 |---|---|---|
-| `google`, `codeDemander`, `codeVerifier`, `session`, `me`, `logout` | ✅ **Porté** (`cloudflare/src/auth.js`, routes `/auth/*`) | D1 (`users`, `sessions`, `login_codes`) ; envoi du code par l'API Gmail (compte de service) |
-| Lien magique (nouveau, pas dans Apps Script) | ✅ **Porté** (`/auth/magic/demander`, `/auth/magic/verifier`) | D1 (`magic_links`), même envoi Gmail |
+| `google`, `codeDemander`, `codeVerifier`, `session`, `me`, `logout` | ✅ **Porté** (`cloudflare/src/identite/`, routes `/auth/*`) | D1 (`users`, `sessions`, `login_codes`) ; envoi du code par l'API Gmail (compte de service) |
+| Lien magique | ❌ **Retiré** le 24/12/2026 : aucune page ne s'en servait et il envoyait des e-mails sans contrôle anti-robot | — |
 | `adminSetRole`, `adminList`, `adminDelete` | ✅ **Porté** (`/auth/admin/*`) | D1 `users` |
 | `portailLire`, `portailEcrire`, `config` | ⬜ à faire | D1 (un blob JSON, ou deux colonnes) |
 | `chat`, `rapide`, `outil`, `progression`, `memoire`, `consommation` | ⬜ à faire | déjà en partie sur le Worker (`/chat`, `/credits`) ; à compléter |
@@ -72,7 +72,7 @@ sur Drive **comme n'importe quel compte du domaine fsggb.fr**, sans mot de passe
    propriétés du script Apps Script) et `GMAIL_SENDER` (l'adresse qui enverra les codes, par exemple
    `no-reply@fsggb.fr` — doit exister comme utilisateur ou alias du domaine).
 
-Une fois ces 9 étapes faites, `/auth/code/demander` **et** `/auth/magic/demander` (lien magique, même compte
+Une fois ces 9 étapes faites, `/auth/code/demander` (même compte
 d'envoi) enverront vraiment les e-mails. **Déployé en production le 25 novembre** sans ce binding (Cloudflare
 refuse de déployer un binding vers un secret qui n'existe pas encore) : ces deux routes répondent aujourd'hui
 une erreur propre (« secret GMAIL_SA_KEY absent du serveur »), le reste (`/auth/me`, `/auth/logout`,

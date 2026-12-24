@@ -21,7 +21,7 @@ window.SCOUTHUB_CHATGDB = {
 // Adresse du déploiement Apps Script (backend/Code.gs), terminée par /exec. Sert encore tout ce qui n'est pas
 // l'identité (portail, ChatGDB, boutique…) : voir cloudflare/MIGRATION.md.
 window.SCOUTHUB_API = "https://auth.fsggb.workers.dev";   // le serveur Apps Script d'origine est abandonné : tout passe par Cloudflare
-// Identité (Google, code, comptes) : Worker d'identité auth.fsggb.workers.dev (cloudflare/auth/, code de cloudflare/src/auth.js), qui remplace Apps Script
+// Identité (Google, code, comptes) : Worker d'identité auth.fsggb.workers.dev (cloudflare/auth/, code de cloudflare/src/identite/), qui remplace Apps Script
 // pour ces actions précises. Common.js route automatiquement vers l'une ou l'autre adresse selon l'action appelée.
 window.SCOUTHUB_AUTH_API = "https://auth.fsggb.workers.dev";
 // Intranet servi par Cloudflare (cloudflare/intranet/) : après une connexion, le portail y pose le cookie de session (Hub.sessionIntranet).

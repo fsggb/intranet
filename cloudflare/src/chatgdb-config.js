@@ -1,22 +1,14 @@
-// Configuration de ChatGDB servie par Cloudflare (sans Apps Script) : crédits et paramètres de la conversation.
+// Configuration de ChatGDB servie par Cloudflare : crédits et paramètres de la conversation.
 // L'identité est celle de la connexion unique ; le jeton remis au navigateur est celui du relais (/chat), signé avec RELAIS_SECRET.
-import { quiEstCe } from "./auth.js";
-import { etatCredits, MODELES } from "./chatgdb.js";
+import { quiEstCe } from "./noyau/comptes.js";
+import { etatCredits, MODELES, signerJeton } from "./chatgdb.js";
 import { OUTILS_BASE, OUTIL_IMAGE, carteTexte } from "./chatgdb-outils.js";
 import { FIXE, AUTONOMIE, VIGILANCE, CHARTE, PRIORITE, APPS, APPROF, STANDARD } from "./chatgdb-prompt.js";
 
-const enc = new TextEncoder();
-const b64url = s => btoa(String.fromCharCode(...enc.encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 const NOMS = { "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5" };
 const WEB = { "claude-haiku-5-5": "20250305", "claude-sonnet-5-5": "20260209", "claude-opus-5-5": "20260209" };
 const MODELE_DEFAUT = "claude-haiku-5-5";
 
-async function jetonRelais(env, email, role) {
-  const charge = b64url(JSON.stringify({ e: email, r: role, b: 0, x: Date.now() + 15 * 60 * 1000 }));
-  const cle = await crypto.subtle.importKey("raw", enc.encode(env.RELAIS_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return charge + "." + hex(await crypto.subtle.sign("HMAC", cle, enc.encode(charge)));
-}
 export async function chatgdbConfig(req, env, url, json, erreur) {
   const r = await req.json().catch(() => ({}));
   let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
@@ -45,5 +37,5 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
     { type: "web_search_" + WEB[modele], name: "web_search", max_uses: approfondie ? 12 : 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
     { type: "web_fetch_" + (WEB[modele] === "20260209" ? "20260209" : "20250910"), name: "web_fetch", max_uses: approfondie ? 8 : 3 }]);
   if (apps.length) outils.push({ name: "application", description: "Ouvre et manipule une application de ScoutHub dans le volet d'artefact (décrit par la page).", input_schema: { type: "object", properties: {} } });
-  return json(200, { ok: true, relais: "https://scouthub.fsggb.workers.dev/chat", jeton: await jetonRelais(env, qui.e, qui.r), modele, jetons: approfondie ? 16000 : 8000, systeme, outils, version: "2023-06-01" });
+  return json(200, { ok: true, relais: "https://scouthub.fsggb.workers.dev/chat", jeton: await signerJeton(env, qui.e, qui.r), modele, jetons: approfondie ? 16000 : 8000, systeme, outils, version: "2023-06-01" });
 }

@@ -73,17 +73,6 @@ CREATE TABLE IF NOT EXISTS portees (
   unite_id TEXT REFERENCES unites(id)
 );
 
--- Liens magiques (un clic à la place des 6 chiffres) : le jeton lui-même sert de clé, son empreinte seule est stockée.
-CREATE TABLE IF NOT EXISTS magic_links (
-  hash TEXT PRIMARY KEY,
-  email TEXT NOT NULL,
-  envoye INTEGER NOT NULL,
-  demandes INTEGER NOT NULL DEFAULT 1,
-  demandes_depuis INTEGER NOT NULL,
-  exp INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS magic_links_email ON magic_links (email);
-
 -- Codes d'échange à usage unique (SSO vers les applications hors domaine) : seule l'empreinte du code est stockée,
 -- durée de vie 60 s, liés à une application précise (aud) ; supprimés à la première utilisation.
 CREATE TABLE IF NOT EXISTS echanges (

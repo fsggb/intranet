@@ -1,10 +1,12 @@
 // Messagerie d'aide : un fil par personne, réponse de l'assistant de dépannage (ChatGDB) puis relais par les administrateurs.
 // Stockage : D1 (tables aide_*), jamais la feuille du classeur (écritures simultanées, données personnelles). Une personne ne lit QUE ses fils ;
 // les administrateurs voient tous les fils. Cahier des charges : docs/aide-messagerie.md.
-import { quiEstCe, envoyerMail, lireFeuille } from "./auth.js";
+import { quiEstCe } from "./noyau/comptes.js";
+import { envoyerMail } from "./noyau/google.js";
+import { lireFeuille } from "./noyau/feuilles.js";
 import { cleClaude, entetesClaude } from "./chatgdb.js";
 import { passages, carteTexte, outilConnaissances, OUTILS_BASE } from "./chatgdb-outils.js";
-import { verifierHumain, MSG_ROBOT } from "./robots.js";
+import { verifierHumain, MSG_ROBOT } from "./noyau/robots.js";
 
 const MODELE = "claude-haiku-5-5", MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 8000;
 const IA_NOM = "Claude G.";

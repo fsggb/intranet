@@ -41,7 +41,7 @@
 
   // ---------- appareil lié (voir docs/protection-des-donnees.md) ----------
   // Paire de clés fabriquée sur cet appareil ; la partie privée ne peut être ni lue ni copiée, même par un script. Les demandes sensibles
-  // sont signées : un jeton de session volé ne donne accès ni aux inscriptions, ni aux comptes. Même calcul dans cloudflare/src/protection.js.
+  // sont signées : un jeton de session volé ne donne accès ni aux inscriptions, ni aux comptes. Même calcul dans cloudflare/src/noyau/appareil.js.
   const LIE = "scouthub.lie", b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const SIGNEES = /^\/auth\/(admin\/|assistants(\/|$)|cellule$|ligne\/|entree\/|outil\/|outils\/disposer$|textes\/ecrire$|journal$|habilites$|sessions\/)/;
   let cleEnCours = null, liaison = null, decalage = 0;
@@ -175,7 +175,7 @@
     here: () => location.pathname.split("/").pop() || "index.html",
 
     // Identité (Google, code, « moi », déconnexion, gestion des comptes) : bascule vers le nouveau serveur Cloudflare
-    // (cloudflare/src/auth.js), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
+    // (cloudflare/src/identite/), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
     // reste (portail, ChatGDB, boutique…) continue d'appeler Apps Script via SCOUTHUB_API, inchangé ci-dessous.
     IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
       me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", adminArbre: "/auth/admin/arbre", adminDroits: "/auth/admin/droits", appCode: "/auth/app/code", appListe: "/auth/app/liste", appRevoquer: "/auth/app/revoquer", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete", adminDeconnecter: "/auth/admin/deconnecter", sessionsFermer: "/auth/sessions/fermer" },

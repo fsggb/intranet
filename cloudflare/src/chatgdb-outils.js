@@ -1,6 +1,6 @@
 // Outils de ChatGDB exécutés côté serveur, sans Apps Script : base de connaissances (fiches publiées par le dépôt ChatGDB,
 // lues dans le Worker « chatgdb » par liaison de service : toujours la version déployée depuis GitHub).
-import { quiEstCe } from "./auth.js";
+import { quiEstCe } from "./noyau/comptes.js";
 
 export const OUTIL_IMAGE = { name: "voir_image", description: "Télécharge une image à partir de son adresse directe (https) pour que tu la VOIES réellement (photo, schéma, carte, capture…). À utiliser sur les adresses d'images trouvées dans les résultats de recherche ou données par l'utilisateur. Formats : JPEG, PNG, GIF, WebP, 4 Mo au plus.", input_schema: { type: "object", properties: { url: { type: "string", description: "Adresse directe de l'image, en https." } }, required: ["url"] } };
 export const OUTILS_BASE = [

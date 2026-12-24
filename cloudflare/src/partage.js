@@ -1,5 +1,5 @@
 // ---------- Partage en direct (Durable Object : un objet par partage, connexions WebSocket en hibernation) ----------
-import { enc, hex } from "./commun.js";
+import { enc, hex } from "./noyau/base.js";
 const sha = async t => hex(await crypto.subtle.digest("SHA-256", enc.encode(String(t))));
 const MAX_CHAT = 250, MAX_CARTE = 1500000, DUREE_VIE = 3 * 86400000;
 // Fichiers de la discussion (photos, messages vocaux, documents) : déjà chiffrés par le navigateur, gardés dans le stockage du partage

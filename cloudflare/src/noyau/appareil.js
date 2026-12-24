@@ -4,19 +4,15 @@
 //    la partie publique au serveur. Chaque demande sensible (inscriptions, documents, administration, partage d'accès) est signée.
 //    Un jeton de session copié (vol du stockage, capture, journal) ne suffit donc plus : sans la clé de l'appareil, il n'ouvre rien de sensible.
 // 2. LIMITES PAR CONNEXION RÉSEAU : freine les robots qui demandent ou devinent des codes. L'adresse IP n'est jamais écrite, seulement une empreinte du jour.
-import { b64url, enc, hex } from "./commun.js";
+import { Erreur, deB64url, enc, jourUtc, sha256 } from "./base.js";
+import { tables } from "./tables.js";
 
-export const sha256 = async s => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
 const TOLERANCE = 5 * 60000;          // écart d'horloge admis entre l'appareil et le serveur
 const DELAI_LIAISON = 15 * 60000;     // la clé se dépose dans le quart d'heure qui suit la connexion…
 const REPRISE = Date.UTC(2026, 11, 27);   // … sauf pour les sessions ouvertes avant cette date (mise en service) : à leur prochaine visite
 
-let tablePrete = false;
 async function table(env) {
-  if (tablePrete) return;
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS sessions_cles (hash TEXT PRIMARY KEY, x TEXT NOT NULL, y TEXT NOT NULL, cree INTEGER NOT NULL)").run();
-  await env.DB.prepare("DELETE FROM sessions_cles WHERE cree < ?1").bind(Date.now() - 40 * 864e5).run();   // plus longue qu'aucune session
-  tablePrete = true;
+  if (await tables(env, "sessions_cles")) await env.DB.prepare("DELETE FROM sessions_cles WHERE cree < ?1").bind(Date.now() - 40 * 864e5).run();   // plus longue qu'aucune session
 }
 const COORD = /^[A-Za-z0-9_-]{43}$/;
 
@@ -54,7 +50,7 @@ export async function verifierPreuve(env, token, chemin, corps, preuve) {
   if (!c || !c.x) return "refus";
   try {
     const cle = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: c.x, y: c.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, cle, b64url(s), enc.encode(texteSigne(t, chemin, corps))) ? "ok" : "refus";
+    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, cle, deB64url(s), enc.encode(texteSigne(t, chemin, corps))) ? "ok" : "refus";
   } catch { return "refus"; }
 }
 // Réponse d'erreur commune : le navigateur sait quoi faire d'après « code » (recaler l'heure, ou reconnecter la personne).
@@ -62,13 +58,21 @@ export const refusPreuve = etat => etat === "heure"
   ? { code: "heure", heure: Date.now(), message: "L'heure de cet appareil est décalée : la demande est renouvelée." }
   : { code: "appareil", message: "Par sécurité, reconnectez-vous pour ouvrir cette page (rechargez-la d'abord si elle était déjà ouverte)." };
 
+// Refuse la demande si elle n'est pas signée par l'appareil de la session (r : contenu reçu, preuve comprise).
+export async function exigerPreuve(env, chemin, r) {
+  const { preuve, corps } = separerPreuve(r), etat = await verifierPreuve(env, r.token, chemin, corps, preuve);
+  if (etat === "ok" || (etat === "absente" && env.PREUVE_OBLIGATOIRE !== "1")) return;
+  const { message, ...detail } = refusPreuve(etat);
+  throw new Erreur(message, 403, detail);
+}
+
 // Au plus « max » demandes par heure pour une même connexion réseau et un même usage. En cas de panne de la base, ne bloque personne.
 export async function limiteReseau(env, req, usage, max) {
   try {
     const ip = req.headers.get("cf-connecting-ip"); if (!ip) return true;
-    const heure = Math.floor(Date.now() / 3600000), jour = new Date().toISOString().slice(0, 10);
+    const heure = Math.floor(Date.now() / 3600000), jour = jourUtc();
     const cle = usage + ":" + (await sha256(jour + "|" + (env.GOOGLE_CLIENT_ID || "") + "|" + ip)).slice(0, 24) + ":" + heure;
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS limites (cle TEXT PRIMARY KEY, heure INTEGER NOT NULL, n INTEGER NOT NULL)").run();
+    await tables(env, "limites");
     const r = await env.DB.prepare("INSERT INTO limites (cle, heure, n) VALUES (?1, ?2, 1) ON CONFLICT(cle) DO UPDATE SET n = n + 1 RETURNING n").bind(cle, heure).first();
     if (r.n === 1) await env.DB.prepare("DELETE FROM limites WHERE heure < ?1").bind(heure - 24).run();
     return r.n <= max;

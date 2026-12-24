@@ -10,13 +10,14 @@
 // La session est un cookie HttpOnly/Secure/SameSite=Lax qui contient le jeton de session ; il est revérifié auprès
 // d'auth (mémorisé 20 s) à chaque requête : une déconnexion ou une suppression de compte coupe l'accès aussitôt.
 import FICHIERS from "./files.json";
-import { jetonGoogle } from "../../src/auth.js";
+import { deB64, deB64url, egal, enc, hex, hmac, versB64, versB64url } from "../../src/noyau/base.js";
+import { jetonGoogle } from "../../src/noyau/google.js";
+import { auMoins } from "../../src/noyau/roles.js";
+import { tables } from "../../src/noyau/tables.js";
 
-// Outils servis par un Worker dédié : préfixe d'adresse → nom de la liaison de service (wrangler.jsonc).
 // Outils servis par leur propre Worker (liaison de service). Tant que la liaison n'existe pas (Worker pas encore créé), l'ancien chemin (relais) reste utilisé.
 const PAGES = { CathIA: "https://soleadworks.pages.dev", ScoutMap: "https://scoutmaps.pages.dev" };   // outils = simples sites statiques déployés par Cloudflare Pages depuis leur dépôt (aucun Worker)
 const OUTILS = { ChatGDB: "CHATGDB", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTCAD" };
-const SANS_VIGNETTE = new Set(["ChatGDB", "ScoutMap"]);
 const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/intranet/";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webmanifest": "application/manifest+json" };
 const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "permissions-policy": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), browsing-topics=()", "cross-origin-opener-policy": "same-origin-allow-popups", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
@@ -34,8 +35,6 @@ const PUBLICS = new Set(["index.html", "styles.css", "hub.css", "common.js", "ap
   // application installable et mode hors ligne : code seul, aucune donnée
   "sw.js", "hors-ligne.js", "manifest.webmanifest", "assets/icons-app/192.png", "assets/icons-app/512.png", "assets/icons-app/masque-512.png"]);
 const CONFIG_PUBLIQUE = /^window\.SCOUTHUB_(LEGACY|GOOGLE_CLIENT_ID|API|AUTH_API|INTRANET|TURNSTILE)\s*=/;
-const enc = new TextEncoder();
-const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const extOf = p => { const i = p.lastIndexOf("."); return i < 0 ? "" : p.slice(i); };
 const lireCookie = (req, nom) => { const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + nom + "=([0-9a-f]{20,200})")); return m ? m[1] : ""; };
 const cookie = (env, valeur, duree) => `${COOKIE}=${valeur}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${duree}`;
@@ -97,7 +96,6 @@ async function driveListe(jeton, q) {
 // quelle et refaite derrière. Largeurs servies : 400 ou 800 px (« ?l= »), en WebP si le Drive le propose ; sans « l » : l'image d'origine (700 px au plus si elle est lourde).
 const LARGEURS = [400, 800], memoVignettes = new Map(), JOUR = 86400e3;
 const reponseImage = v => new Response(v.octets, { headers: { "content-type": v.type, "cache-control": "private, max-age=86400, stale-while-revalidate=2592000", ...SECURITE, "content-security-policy": INERTE } });
-const enB64 = o => { let t = ""; for (let i = 0; i < o.length; i += 32768) t += String.fromCharCode(...o.subarray(i, i + 32768)); return btoa(t); };
 function retenir(cle, v) { if (memoVignettes.size > 80) memoVignettes.delete(memoVignettes.keys().next().value); memoVignettes.set(cle, v); }
 async function imageDrive(env, chemin, ctx, demandee) {
   const segs = chemin.split("/").filter(Boolean);
@@ -106,7 +104,7 @@ async function imageDrive(env, chemin, ctx, demandee) {
   const refaire = async () => { const v = await lireDrive(env, segs, l); if (v) { retenir(cle, v); await ranger(env, cle, v); } else { memoVignettes.delete(cle); await oublier(env, cle); } return v; };
   let v = memoVignettes.get(cle);
   if (!v && env.DB) {
-    try { const x = await env.DB.prepare("SELECT type, donnees, maj FROM vignettes WHERE cle = ?1").bind(cle).first(); if (x) retenir(cle, v = { type: x.type, octets: b64ToBytes(x.donnees), t: x.maj }); } catch { /* table pas encore créée : elle l'est au premier rangement */ }
+    try { const x = await env.DB.prepare("SELECT type, donnees, maj FROM vignettes WHERE cle = ?1").bind(cle).first(); if (x) retenir(cle, v = { type: x.type, octets: deB64(x.donnees), t: x.maj }); } catch { /* table pas encore créée : elle l'est au premier rangement */ }
   }
   if (v) { if (Date.now() - v.t > JOUR) { v.t = Date.now() - JOUR + 600e3; ctx.waitUntil(refaire().catch(() => {})); } return reponseImage(v); }   // une seule relecture à la fois ; en cas d'échec, nouvel essai dans 10 minutes
   try { v = await refaire(); } catch { return erreur(502, "Image momentanément indisponible."); }
@@ -114,8 +112,7 @@ async function imageDrive(env, chemin, ctx, demandee) {
 }
 async function ranger(env, cle, v) {
   if (!env.DB || v.octets.length > 700000) return;
-  const ecrire = () => env.DB.prepare("INSERT INTO vignettes (cle, type, donnees, maj) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(cle) DO UPDATE SET type = excluded.type, donnees = excluded.donnees, maj = excluded.maj").bind(cle, v.type, enB64(v.octets), v.t).run();
-  try { await ecrire(); } catch { try { await env.DB.prepare("CREATE TABLE IF NOT EXISTS vignettes (cle TEXT PRIMARY KEY, type TEXT NOT NULL, donnees TEXT NOT NULL, maj INTEGER NOT NULL)").run(); await ecrire(); } catch (e) { console.log("vignettes : " + (e && e.message)); } }
+  try { await tables(env, "vignettes"); await env.DB.prepare("INSERT INTO vignettes (cle, type, donnees, maj) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(cle) DO UPDATE SET type = excluded.type, donnees = excluded.donnees, maj = excluded.maj").bind(cle, v.type, versB64(v.octets), v.t).run(); } catch (e) { console.log("vignettes : " + (e && e.message)); }
 }
 async function oublier(env, cle) { try { await env.DB.prepare("DELETE FROM vignettes WHERE cle = ?1").bind(cle).run(); } catch {} }
 // Lit l'image dans le Drive : { type, octets, t }, null si elle n'existe pas ; lève une erreur si le Drive ne répond pas (rien n'est alors oublié).
@@ -165,14 +162,11 @@ async function pdfDrive(env, chemin) {
 
 // Miniature de la 1re page d'un document (revue PDF, document Google) : SEULEMENT avec un jeton signé par le serveur d'identité,
 // délivré avec les lignes que la personne a le droit de voir. Aucun identifiant de fichier n'est accepté sans signature valide.
-const deb64u = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 async function miniature(env, jetonMini, ctx, taille) {
   const [pl, sig] = String(jetonMini).split(".");
   if (!env.MINIATURE_CLE || !pl || !sig || sig.length < 20 || pl.length > 300) return erreur(404, "Miniature inconnue.");
-  let payload; try { payload = new TextDecoder().decode(deb64u(pl)); } catch { return erreur(404, "Miniature inconnue."); }
-  const k = await crypto.subtle.importKey("raw", enc.encode(env.MINIATURE_CLE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const attendu = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(payload))))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 27);
-  if (attendu.length !== sig.length || [...attendu].reduce((d, c, i) => d | (c.charCodeAt(0) ^ sig.charCodeAt(i)), 0) !== 0) return erreur(404, "Miniature inconnue.");
+  let payload; try { payload = new TextDecoder().decode(deB64url(pl)); } catch { return erreur(404, "Miniature inconnue."); }
+  if (!egal(versB64url(await hmac(env.MINIATURE_CLE, payload)).slice(0, 27), sig)) return erreur(404, "Miniature inconnue.");
   if (taille) {   // poids et type du fichier (vue liste) : même signature que la miniature, résultat mémorisé 1 jour
     const cleT = new Request("https://taille.interne/" + encodeURIComponent(payload)), c = caches.default, vu = await c.match(cleT); if (vu) return vu;
     if (!payload.startsWith("i:")) return erreur(404, "Taille inconnue.");
@@ -204,15 +198,6 @@ async function miniature(env, jetonMini, ctx, taille) {
   } catch { return erreur(502, "Miniature momentanément indisponible."); }
 }
 
-// Petite vignette du logo de la fédération dans un coin de chaque application servie par l'intranet (clic = retour au portail).
-const VIGNETTE = '<a id="fsggb-vignette" href="/index.html" title="Retour à l’intranet" aria-label="Retour à l’intranet" style="all:initial;position:fixed;left:10px;bottom:10px;z-index:2147483000;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,7,97,.35);display:grid;place-items:center;cursor:pointer;opacity:.88"><img src="/assets/fsggb.png" alt="" style="width:22px;height:22px;object-fit:contain;display:block"></a><script>if(top!==self){var v=document.getElementById("fsggb-vignette");if(v)v.remove()}</script>';
-function avecVignette(rep) {
-  return rep;   // plus de pastille : les outils s'affichent exactement comme dans leur dépôt
-}
-function avecVignetteAncienne(rep) {
-  if (!/text\/html/i.test(rep.headers.get("content-type") || "")) return rep;
-  return new HTMLRewriter().on("body", { element(e) { e.append(VIGNETTE, { html: true }); } }).transform(rep);
-}
 
 // Version GitHub du portail (https://fsggb.github.io/intranet/) : elle demande ici les photos et documents du Drive. Le cookie de session n'accompagne pas une
 // demande venue d'un autre site : la page joint le jeton de la personne, et les MÊMES contrôles s'appliquent. Lecture seule, ces quatre dossiers seulement.
@@ -307,8 +292,7 @@ async function servir(req, env, ctx) {
     if (p.startsWith("/miniature/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(11), ctx); }
     if (p.startsWith("/taille/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(8), ctx, true); }
     if (p.startsWith("/fichier/") && lecture) {
-      const ROLES = ["adherent", "parent", "chef_unite", "chef_groupe", "equipe_nationale", "admin"];
-      if (s.user.fsggb === false || ROLES.indexOf(s.user.role) < ROLES.indexOf("chef_unite")) return erreur(403, "Document réservé aux chefs.");
+      if (s.user.fsggb === false || !auMoins(s.user.role, "chef_unite")) return erreur(403, "Document réservé aux chefs.");
       return pdfDrive(env, p.slice(9));
     }
 
@@ -324,7 +308,7 @@ async function servir(req, env, ctx) {
       const r = PAGES[outil] ? await fetch(PAGES[outil] + reste + url.search, { method: req.method, headers: propre, redirect: "follow" }) : await env[OUTILS[outil]].fetch(new Request(new URL(reste + url.search, "https://outil.interne"), { method: req.method, headers: propre }));
       const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-cache"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
       const rep = new Response(r.body, { status: r.status, headers: h });
-      return SANS_VIGNETTE.has(outil) ? rep : avecVignette(rep);   // ChatGDB porte déjà l'en-tête du portail ; ScoutMap : la pastille gênait l'impression
+      return rep;
     }
 
     // ----- pages et fichiers -----
@@ -343,14 +327,14 @@ async function servir(req, env, ctx) {
     const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-store"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
     if (env.APPLICATIONS && !appExt) h.set("content-security-policy", ISOLEES);
     const rep = new Response(r.body, { status: r.status, headers: h });
-    return /^ScoutMap\//.test(cle) ? rep : avecVignette(rep);   // ScoutMap : pas de pastille de retour (elle gênait l'interface et s'imprimait avec les cartes)
+    return rep;
 }
 
 // Empreinte du contenu (ETag), calculée une fois par isolat : le navigateur revalide à chaque ouverture et ne retélécharge
 // que si le fichier a changé (réponse 304). Plus jamais une ancienne version restée en mémoire après un déploiement.
 const etags = new Map();
 async function etag(cle, f) {
-  if (!etags.has(cle)) etags.set(cle, '"' + [...new Uint8Array(await crypto.subtle.digest("SHA-1", enc.encode(f.data)))].slice(0, 10).map(b => b.toString(16).padStart(2, "0")).join("") + '"');
+  if (!etags.has(cle)) etags.set(cle, '"' + hex((await crypto.subtle.digest("SHA-1", enc.encode(f.data))).slice(0, 10)) + '"');
   return etags.get(cle);
 }
 async function fichier(cle, prive, req) {
@@ -361,5 +345,5 @@ async function fichier(cle, prive, req) {
   else if (f.type === "b64") entetes["cache-control"] = "public, max-age=604800, stale-while-revalidate=2592000";   // images : changent rarement
   else if (req && new URL(req.url).searchParams.has("v")) { entetes["cache-control"] = "public, max-age=31536000, immutable"; }   // adresse versionnée : le contenu ne change jamais
   else { entetes["cache-control"] = "no-cache"; entetes["etag"] = await etag(cle, f); if (req && req.headers.get("if-none-match") === entetes["etag"]) return new Response(null, { status: 304, headers: entetes }); }
-  return new Response(req && req.method === "HEAD" ? null : (f.type === "b64" ? b64ToBytes(f.data) : f.data), { headers: entetes });
+  return new Response(req && req.method === "HEAD" ? null : (f.type === "b64" ? deB64(f.data) : f.data), { headers: entetes });
 }

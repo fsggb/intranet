@@ -653,3 +653,13 @@ main.aide-pleine{box-sizing:border-box}
 .app-tile.grand .tile-label,.dash-card .tile-label{position:relative;z-index:1}
 .tuile-attente{min-height:78px;border-radius:12px;animation:attente 1.4s ease-in-out infinite}.dash-cards .tuile-attente{min-height:140px}
 @keyframes attente{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.photo{transition:none}.tuile-attente{animation:none}}
+/* Lecteur de PDF (lecteur.js) */
+.ex-page{margin:0!important}
+.lec{position:absolute;inset:0;display:flex;flex-direction:column;background:#e9ebf2}
+.lec-barre{flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;background:#fff;border-bottom:1px solid #d9dce8;color:#000761}
+.lec-barre a{display:inline-flex;align-items:center;text-decoration:none}.lec-barre :is(button,a){min-width:40px;min-height:36px;padding:0 12px;border:1px solid #c9cfe0;border-radius:8px;background:#fff;color:#000761;font:inherit;font-weight:600;cursor:pointer}.lec-barre :is(button,a):hover{background:#eef0f8}
+.lec-num{display:flex;align-items:center;gap:6px;margin-right:6px;font-variant-numeric:tabular-nums}.lec-num input{width:46px;min-height:36px;margin:0;padding:0 4px;border:1px solid #c9cfe0;border-radius:8px;text-align:center;font:inherit;color:inherit;background:#fff}
+.lec-vide{flex:1}.lec-zone{position:relative;flex:1;min-height:0;overflow:auto;padding:8px 0 24px;outline:none;overscroll-behavior:contain}
+.lec-page{position:relative;margin:0 auto 12px;background:#fff;box-shadow:0 1px 4px rgba(0,7,97,.22);overflow:hidden}.lec-page canvas{display:block;width:100%;height:100%}
+.lec-texte{position:absolute;inset:0;overflow:clip;line-height:1;text-align:initial;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0}
+.lec-texte :is(span,br){position:absolute;color:transparent;white-space:pre;cursor:text;transform-origin:0% 0%}.lec-texte span.markedContent{top:0;height:0}.lec-texte ::selection{background:rgba(0,70,255,.28)}.lec-lien{position:absolute}

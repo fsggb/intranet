@@ -1,18 +1,17 @@
 // Adresses /auth/* : ce que le portail affiche. Tout vient de la feuille et tout est filtré ICI selon la personne.
 import { Erreur, enc, hmac, slug, versB64url } from "../noyau/base.js";
-import { effectif, habilitation, personneVue, porteeDonnees, profilVue } from "../noyau/comptes.js";
+import { effectif, habilitation, personneVue, profilVue } from "../noyau/comptes.js";
+import { cleDocument, idDrive, lignesVisibles, signerDocument } from "../noyau/documents.js";
 import { PLAGE_OUTILS, PLAGE_SECTIONS, PLAGE_TEXTES, feuilleFacultative, lireFeuille } from "../noyau/feuilles.js";
 import { ROLES, normRole } from "../noyau/roles.js";
 import { sessionEmail } from "../noyau/sessions.js";
 import { tables } from "../noyau/tables.js";
-import { RUBRIQUES, SECTIONS, audienceVisible, defDe, regleVisible } from "../noyau/visibilite.js";
+import { RUBRIQUES, SECTIONS, audienceVisible, regleVisible } from "../noyau/visibilite.js";
 
 async function signerMini(env, payload) {
   if (!env.MINIATURE_CLE) return "";
   return versB64url(enc.encode(payload)) + "." + versB64url(await hmac(env.MINIATURE_CLE, payload)).slice(0, 27);
 }
-const idDrive = u => { const m = String(u || "").match(/^https:\/\/(?:drive|docs)\.google\.com\/(?:file|document|presentation|spreadsheets)\/d\/([\w-]{20,60})/); return m ? m[1] : ""; };
-const lienHttps = v => /^https:\/\/[^\s"'<>\\]{4,1500}$/.test(String(v || "").trim()) ? String(v).trim() : "";
 async function outils({ env, r, json }) {
   // Outils de la fédération : feuille « Outils » du classeur, lue par le compte de service. Visibilité par outil :
   // « All » = tout membre de la fédération connecté (@fsggb.fr) ; « Equipe nationale » = ce rôle et au-dessus ;
@@ -65,28 +64,16 @@ async function entrees({ env, r, json }) {
 // Contenu d'une rubrique de Documentation, DÉJÀ FILTRÉ selon la personne (rôle, groupe, unité). Simulation : admin seulement.
 async function rubrique({ env, r, json }) {
   const { email } = await personneVue(env, r);
-  const def = await defDe(env, String(r.rubrique || ""));
-  if (!def) throw new Erreur("Rubrique inconnue.", 404);
-  const p = await profilVue(env, email), rang = ROLES.indexOf(p.role);
-  if (!p.membre || rang < ROLES.indexOf(def.min)) throw new Erreur("Cette rubrique ne vous est pas destinée.", 403);
-  const brut = await lireFeuille(env, "", "'" + def.feuille + "'!" + def.plage);
-  let portee = null; if (def.portee && p.role !== "admin" && rang < ROLES.indexOf("equipe_nationale")) { portee = await porteeDonnees(env, email); if (portee.acces === "aucun") throw new Erreur("Cette rubrique ne vous est pas destinée.", 403); }
-  // Branches : un chef d'unité ne voit que les documents de sa branche (jaune : meute, clairière ; verte : troupe, compagnie ; rouge : clan, feu) et ceux de « Toutes ».
-  let branche = "";
-  if (def.cols.includes("branches") && rang < ROLES.indexOf("chef_groupe")) { const pp = await porteeDonnees(env, email), un = slug(pp.unite || ""); branche = /meute|clairiere|louveteau|louvette/.test(un) ? "jaune" : /troupe|compagnie|scout|guide/.test(un) ? "verte" : /clan|feu|routier/.test(un) ? "rouge" : ""; }
-  const iBr = def.cols.indexOf("branches");
-  const sortie = def.sortie || def.cols;
-  const numero = new Map(brut.map((l, i) => [l, i + 2]));   // numéro de ligne dans la feuille (pour la modification par l'administrateur)
-  const lignes = brut.filter(l => l.some(c => String(c || "").trim())).filter(l => !def.filtre || def.filtre(l, rang)).filter(l => { if (!branche || iBr < 0) return true; const b = slug(l[iBr] || ""); return !b || b === "toutes" || b.includes(branche); }).filter(l => {
-    if (!portee || portee.acces === "tout") return true;
-    const g = slug(l[0]), u = slug(l[1]);   // « Lieux de camp » : Groupe, Unité en colonnes A et B
-    return g === portee.gk && (portee.acces === "groupe" || u === portee.uk);
-  }).map(l => { const o = {}; def.cols.forEach((c, i) => { if (sortie.includes(c)) o[c] = String(l[i] === undefined ? "" : l[i]).trim().slice(0, 4000); }); if (p.role === "admin" && !r.comme) o._n = numero.get(l); if (o.lien !== undefined) o.lien = lienHttps(o.lien); if (o.video !== undefined) o.video = lienHttps(o.video); return o; });
-  for (const o of lignes) {   // jetons de miniature (1re page) pour les revues et les documents du Drive
-    if (r.rubrique === "Revues" && /^Revues_Files_\/[^/]+$/i.test(o.fichier || "")) o.mini = await signerMini(env, "p:" + o.fichier);
-    else if ((r.rubrique === "Administratif" || r.rubrique === "Formulaires") && idDrive(o.lien)) o.mini = await signerMini(env, "i:" + idDrive(o.lien));
-  }
-  return json(200, { ok: true, rubrique: r.rubrique, colonnes: sortie, lignes, portee: portee ? portee.acces : "tout" });
+  const v = await lignesVisibles(env, email, r.rubrique, !r.comme);
+  if (["Revues", "Administratif", "Formulaires"].includes(r.rubrique)) for (const o of v.lignes) { const c = cleDocument(o); if (c) o.mini = await signerMini(env, c); }   // jetons de miniature (1re page)
+  return json(200, { ok: true, rubrique: r.rubrique, ...v });
+}
+// Ouverture d'un document dans l'intranet : seulement s'il figure parmi les lignes que la personne a le droit de voir. Renvoie un laissez-passer d'une à deux heures.
+async function document({ env, r, json }) {
+  const { email } = await personneVue(env, r);
+  const { lignes } = await lignesVisibles(env, email, r.rubrique, false), id = idDrive(r.adresse);
+  const l = id && lignes.find(x => idDrive(x.lien) === id); if (!l || !env.MINIATURE_CLE) throw new Erreur("Document introuvable dans cette rubrique.", 404);
+  return json(200, { ok: true, jeton: await signerDocument(env, "i:" + id) });
 }
 // Textes de l'interface modifiables par l'administrateur (double-clic) : « texte d'origine » → « texte affiché ».
 // Lecture ouverte (ce sont des libellés, rien de sensible) ; écriture réservée à l'administrateur.
@@ -122,6 +109,7 @@ export const routes = {
   "/auth/outils": outils,
   "/auth/entrees": entrees,
   "/auth/rubrique": rubrique,
+  "/auth/document": document,
   "/auth/portail/lire": portailLire,
   "/auth/textes": textes,
   "/auth/menu": menu

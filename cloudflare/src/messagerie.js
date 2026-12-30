@@ -113,7 +113,7 @@ async function appelIA(env, fil, qui) {
     if (!res.ok) throw new Error("Claude " + res.status);
     const j = await res.json(), demandes = (j.content || []).filter(b => b.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !demandes.length || tour >= 3) return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();
-    messages.push({ role: "assistant", content: j.content }, { role: "user", content: await Promise.all(demandes.map(async b => ({ type: "tool_result", tool_use_id: b.id, content: (await outilConnaissances(env, b.name, b.input || {}).catch(() => "Lecture impossible pour le moment.")).slice(0, 12000) }))) });
+    messages.push({ role: "assistant", content: j.content }, { role: "user", content: await Promise.all(demandes.map(async b => ({ type: "tool_result", tool_use_id: b.id, content: (await outilConnaissances(env, b.name, b.input || {}, qui.e).catch(() => "Lecture impossible pour le moment.")).slice(0, 12000) }))) });
   }
 }
 async function dossier(env, fil) {

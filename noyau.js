@@ -22,7 +22,7 @@
     // applications reliées
     echange: "/auth/echange/emettre", appCode: "/auth/app/code", appListe: "/auth/app/liste", appRevoquer: "/auth/app/revoquer",
     // contenu piloté par la feuille
-    outils: "/auth/outils", entrees: "/auth/entrees", menu: "/auth/menu", rubrique: "/auth/rubrique", textes: "/auth/textes", portailLire: "/auth/portail/lire",
+    outils: "/auth/outils", entrees: "/auth/entrees", menu: "/auth/menu", rubrique: "/auth/rubrique", document: "/auth/document", textes: "/auth/textes", portailLire: "/auth/portail/lire",
     outilsDisposer: "/auth/outils/disposer", outilModifier: "/auth/outil/modifier", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", texteEcrire: "/auth/textes/ecrire", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule",
     // partage aux assistants
     assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer",
@@ -130,7 +130,7 @@
     throw erreur(message, { statut: r.status, code: o.error && o.error.code, expiree: /Session expirée/.test(message) });
   }
   // Lectures qui acceptent « comme » (le serveur le refuse à tout autre que l'administrateur, et jamais sur une écriture).
-  const COMME = new Set(["outils", "entrees", "menu", "rubrique", "credits"]);
+  const COMME = new Set(["outils", "entrees", "menu", "rubrique", "document", "outil", "credits"]);
   async function action(nom, donnees = {}) {
     const a = ACTIONS[nom]; if (!a) throw erreur("Fonction indisponible.");
     const comme = simulation.adresse();

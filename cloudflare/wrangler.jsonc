@@ -49,6 +49,7 @@
     "GMAIL_SENDER": "service-informatique@fsggb.fr",
     "ADMIN_EMAIL": "jb.combet@fsggb.fr",
     "ADMIN_GOOGLE": "service-informatique@fsggb.fr,president@fsggb.fr",
+    "DRIVE_IMAGES_ID": "1DSywQqe-QnEDSO7q1Pb2-HD33Maafm7p",   // dossier des revues (lecture seule)
     "CLASSEUR_ID": "1a5kRDIxKSzTQe41KtVgSlgzVB6oj9aPEYYxvy7Z7Qxs",   // classeur « intranet » : feuilles Outils (lues par le compte de service)
     // Seule adresse autorisée à ouvrir les données sensibles (ré-authentification Google récente requise)
     "DONNEES_ADMINS": "jb.combet@fsggb.fr,president@fsggb.fr,service-informatique@fsggb.fr",

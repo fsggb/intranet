@@ -23,14 +23,24 @@
   const page = el("section", { id: "ex-page", className: "ex-page" });
   if (!src) { page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document ne peut pas s’afficher ici" }), url && /^https:\/\//.test(url) ? el("p", {}, el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: "Ouvrir dans un nouvel onglet" })) : el("p", { textContent: "Adresse du document absente ou non reconnue." })))); main.append(page); return; }
   const charge = el("div", { className: "ex-chargement", role: "status", ariaLabel: "Chargement du document" }, el("div", { className: "ex-spin" }));
-  const cadre = el("iframe", { title: titre, allow: "autoplay; fullscreen; encrypted-media", allowFullscreen: true });
-  cadre.addEventListener("load", () => {
+  page.append(charge); main.append(page);
+  const caler = () => { const b = Math.max(0, ...[...document.querySelectorAll(".topbar, .fil")].filter(n => n.offsetHeight).map(n => n.getBoundingClientRect().bottom)); if (b) page.style.top = b + "px"; const o = document.querySelector(".bottom-tabs"); page.style.bottom = (o && getComputedStyle(o).position === "fixed" ? o.offsetHeight : 0) + "px"; };
+  caler(); addEventListener("resize", caler); setTimeout(caler, 600);
+  const absent = message => { charge.remove(); page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document n’est pas disponible" }), el("p", { textContent: message }), ...(/^https:\/\//.test(url) ? [el("p", {}, el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: "Ouvrir dans un nouvel onglet" }))] : [])))); };
+  // 1. Fichier de l'intranet, document Google, PDF du Drive : rendu par le serveur, affiché par notre lecteur (aucun compte Google nécessaire, même affichage partout).
+  // 2. Le reste (vidéo, tableur, Word, Canva) : la page d'aperçu du site d'origine, dans le cadre.
+  const cadre = () => {
+    const c = el("iframe", { title: titre, allow: "autoplay; fullscreen; encrypted-media", allowFullscreen: true, src }); c.addEventListener("load", () => charge.remove());
+    page.append(el("div", { className: "lec" }, ...(/^https:\/\//.test(url) ? [el("div", { className: "lec-barre" }, el("span", { className: "lec-vide" }), el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: "Ouvrir à part" }))] : []), c));
+  };
+  const lire = async adresse => {
+    const r = await Hub.fichierIntranet(adresse); if (!r.ok) throw Object.assign(new Error("Document " + r.status), { statut: r.status });
+    const octets = await r.arrayBuffer(), boite = el("div", { className: "lec" }); page.append(boite);
+    try { await Lecteur.ouvrir(boite, octets, { titre }); } catch (e) { boite.remove(); throw e; }
     charge.remove();
-    try { const t = (cadre.contentDocument && cadre.contentDocument.body && cadre.contentDocument.body.innerText) || ""; if (/^\s*\{"type":"error"/.test(t)) page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document n’est pas disponible" }), el("p", { textContent: "Le fichier n’a pas été trouvé (il a peut-être été déplacé dans le Drive). Signalez-le à l’administrateur." })))); } catch { /* document d'un autre site : rien à vérifier */ }
-  });
-  const absent = () => { charge.remove(); page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document n’est pas disponible" }), el("p", { textContent: "Le fichier n’a pas été trouvé, ou le réseau est coupé. Réessayez ; si cela continue, signalez-le dans l’Aide." })))); };
-  // Fichier du Drive depuis la version GitHub : lu avec la session, puis affiché.
-  if (/^\/fichier\//.test(src) && !Hub.surIntranet()) { page.append(charge); main.append(page); try { const r = await Hub.fichierIntranet(src); if (!r.ok) throw 0; cadre.src = URL.createObjectURL(await r.blob()); page.append(cadre); } catch { absent(); } }
-  else { cadre.src = src; page.append(charge, cadre); main.append(page); }
+  };
+  if (/^\/fichier\//.test(src)) lire(src).catch(e => absent(e.statut === 403 ? "Ce document est réservé aux chefs." : e.statut === 404 ? "Le fichier n’a pas été trouvé : il a peut-être été déplacé dans le Drive. Signalez-le dans l’Aide." : "Le document n’a pas pu être ouvert. Vérifiez votre connexion, puis rechargez la page."));
+  else if (rub && /^https:\/\/(docs\.google\.com\/(document|presentation)|drive\.google\.com)\//.test(src)) Hub.call("document", { rubrique: rub, adresse: url }).then(o => lire("/document/" + o.jeton)).catch(() => cadre());
+  else cadre();
   addEventListener("keydown", e => { if (e.key === "Escape" && !e.target.closest("input,textarea,[contenteditable]")) history.back(); });
 })();

@@ -24,6 +24,7 @@
     u = String(u || ""); const y = idYoutube(u); if (y) return "https://www.youtube-nocookie.com/embed/" + y + "?rel=0";
     let m = /drive\.google\.com\/file\/d\/([\w-]{20,})/.exec(u) || /drive\.google\.com\/open\?id=([\w-]{20,})/.exec(u); if (m) return "https://drive.google.com/file/d/" + m[1] + "/preview";
     m = /docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]{20,})/.exec(u); if (m) return "https://docs.google.com/" + m[1] + "/d/" + m[2] + "/preview";
+    m = /^https:\/\/(?:www\.)?canva\.com\/design\/([\w-]+)\/([\w-]+)\//.exec(u); if (m) return "https://www.canva.com/design/" + m[1] + "/" + m[2] + "/view?embed";
     if (/^\/fichier\//.test(u)) return u;
     return "";
   }

@@ -5,6 +5,7 @@
 //   /chatgdb/credits, /chatgdb/rapide      chatgdb-config.js    Crédits et paramètres de la conversation
 //   /chatgdb/outil                         chatgdb-outils.js    Outils de l'assistant (base de connaissances, images…)
 //   /chat, /credits, /claude/modeles, /dictee   chatgdb.js      Relais Claude, crédits, dictée vocale
+//   (documents)                            documents.js         Recherche et lecture des documents de l'intranet (outils de ChatGDB et de l'Aide)
 //   /fiches/*                              fiches.js            Brouillons de connaissances (ChatGDB → GitHub → administrateur)
 //   /aide/*                                messagerie.js        Messagerie d'aide
 //   /ign/*, /scan25/*, /lien, /direct/*    cartes.js, liens.js, partage.js   ScoutMap : fonds IGN, liens courts, partage en direct
@@ -21,6 +22,7 @@ import { direct, Partage } from "./partage.js";
 import { lancerSynchro } from "./synchro.js";
 import { chatgdbConfig } from "./chatgdb-config.js";
 import { chatgdbOutil } from "./chatgdb-outils.js";
+import { indexer } from "./documents.js";
 import { messagerie, purgerAide } from "./messagerie.js";
 
 export { Partage };
@@ -74,6 +76,7 @@ export default {
   // Déclencheur régulier (toutes les 15 minutes, voir wrangler.jsonc) : lance le workflow « Synchroniser les applications » de ScoutHub.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(lancerSynchro(env));
+    ctx.waitUntil(indexer(env).catch(e => console.log("documents : " + (e && e.message || e))));   // texte des documents de l'intranet, pour ChatGDB
     const d = new Date(event.scheduledTime || Date.now());
     if (d.getUTCHours() === 2 && d.getUTCMinutes() < 15) ctx.waitUntil(purgerAide(env, d.getTime()).catch(e => console.log("purge de l'aide : " + (e && e.message || e))));
   }

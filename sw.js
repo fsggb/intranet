@@ -52,7 +52,7 @@ self.addEventListener("fetch", e => {
   const rel = u.pathname.slice(RACINE.pathname.length), i = rel.indexOf("/"), dossier = i < 0 ? "" : rel.slice(0, i);
   if (/^(img|miniature|images)$/.test(dossier) || /^assets\/.*\.(png|jpe?g|svg)$/.test(rel)) return e.respondWith(image(e, u));
   if (!dossier) { if (rel === "" || /^[\w-]+\.(html|js|css|webmanifest)$/.test(rel)) e.respondWith(portail(e, u)); return; }
-  if (dossier.startsWith("_") || /^(sortie|fichier|taille)$/.test(dossier)) return;
+  if (dossier.startsWith("_") || /^(sortie|fichier|taille|document)$/.test(dossier)) return;
   if (AILLEURS.test(dossier)) { if (r.mode === "navigate") e.respondWith(fetch(r).catch(async () => (await caches.match(r, { ignoreSearch: true })) || pageAbsente("Application indisponible"))); return; }
   e.respondWith(application(e, u, dossier));
 });

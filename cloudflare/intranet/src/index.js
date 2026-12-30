@@ -13,13 +13,14 @@ import FICHIERS from "./files.json";
 import { deB64, deB64url, egal, enc, hex, hmac, versB64, versB64url } from "../../src/noyau/base.js";
 import { jetonGoogle } from "../../src/noyau/google.js";
 import { auMoins } from "../../src/noyau/roles.js";
+import { verifierDocument } from "../../src/noyau/documents.js";
 import { tables } from "../../src/noyau/tables.js";
 
 // Outils servis par leur propre Worker (liaison de service). Tant que la liaison n'existe pas (Worker pas encore créé), l'ancien chemin (relais) reste utilisé.
 const PAGES = { CathIA: "https://soleadworks.pages.dev", ScoutMap: "https://scoutmaps.pages.dev" };   // outils = simples sites statiques déployés par Cloudflare Pages depuis leur dépôt (aucun Worker)
 const OUTILS = { ChatGDB: "CHATGDB", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTCAD" };
 const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/intranet/";
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webmanifest": "application/manifest+json" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".mjs": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".webmanifest": "application/manifest+json" };
 const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "permissions-policy": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), browsing-topics=()", "cross-origin-opener-policy": "same-origin-allow-popups", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
 // Images venues du Drive (un SVG peut contenir un script) : affichables, jamais exécutables, même ouvertes seules dans un onglet.
 const INERTE = "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'self'";
@@ -160,6 +161,21 @@ async function pdfDrive(env, chemin) {
   } catch { return erreur(502, "Document momentanément indisponible."); }
 }
 
+// Document du Drive (pièce de la rubrique Documentation) rendu en PDF, quel que soit son format d'origine : la visionneuse du portail n'a qu'un seul type à afficher,
+// et personne n'a besoin d'un compte Google. SEULEMENT avec le laissez-passer du serveur d'identité (/auth/document), jamais un identifiant libre.
+async function documentDrive(env, jetonDoc) {
+  const cle = await verifierDocument(env, jetonDoc); if (!cle.startsWith("i:")) return erreur(404, "Document inconnu ou lien expiré.");
+  try {
+    const auto = { headers: { authorization: "Bearer " + await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", "") } }, base = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(cle.slice(2));
+    const m = await fetch(base + "?supportsAllDrives=true&fields=mimeType,size,trashed", auto); if (!m.ok) return erreur(404, "Document inconnu.");
+    const f = await m.json(); if (f.trashed || (+f.size || 0) > 3e7) return erreur(404, "Document inconnu.");
+    const exporte = /^application\/vnd\.google-apps\.(document|presentation|drawing)$/.test(f.mimeType);
+    if (!exporte && f.mimeType !== "application/pdf") return erreur(415, "Format sans rendu PDF.");   // tableur, Word : la page garde l'aperçu de Google
+    const r = await fetch(exporte ? base + "/export?mimeType=application/pdf" : base + "?alt=media&supportsAllDrives=true", auto); if (!r.ok) return erreur(415, "Rendu PDF impossible.");
+    return new Response(r.body, { headers: { "content-type": "application/pdf", "content-disposition": "inline", "cache-control": "private, max-age=600", ...SECURITE } });
+  } catch { return erreur(502, "Document momentanément indisponible."); }
+}
+
 // Miniature de la 1re page d'un document (revue PDF, document Google) : SEULEMENT avec un jeton signé par le serveur d'identité,
 // délivré avec les lignes que la personne a le droit de voir. Aucun identifiant de fichier n'est accepté sans signature valide.
 async function miniature(env, jetonMini, ctx, taille) {
@@ -200,8 +216,8 @@ async function miniature(env, jetonMini, ctx, taille) {
 
 
 // Version GitHub du portail (https://fsggb.github.io/intranet/) : elle demande ici les photos et documents du Drive. Le cookie de session n'accompagne pas une
-// demande venue d'un autre site : la page joint le jeton de la personne, et les MÊMES contrôles s'appliquent. Lecture seule, ces quatre dossiers seulement.
-const ORIGINE_GITHUB = new URL(PROD).origin, PARTAGES = /^\/(img|miniature|taille|fichier)\//;
+// demande venue d'un autre site : la page joint le jeton de la personne, et les MÊMES contrôles s'appliquent. Lecture seule, ces dossiers seulement.
+const ORIGINE_GITHUB = new URL(PROD).origin, PARTAGES = /^\/(img|miniature|taille|fichier|document)\//;
 export default {
   async fetch(req, env, ctx) {
     if (req.headers.get("Origin") !== ORIGINE_GITHUB || !PARTAGES.test(new URL(req.url).pathname)) return servir(req, env, ctx);
@@ -245,7 +261,7 @@ async function servir(req, env, ctx) {
       return reponseJson(200, o && o.code ? { ok: true, code: o.code } : { ok: false, raison: o && o.consentement ? "autorisation" : "non_connecte" }, cors);
     }
     const cle0 = (p === "/" ? "index.html" : p.replace(/^\/((ScoutHub|intranet)\/)?/, ""));   // « /ScoutHub/common.js » (appelé par les applications) = « common.js »
-    if (lecture && (PUBLICS.has(cle0) || /^assets\/(icons|images|badges)\//.test(cle0))) return fichier(cle0, false, req);
+    if (lecture && (PUBLICS.has(cle0) || /^assets\/(icons|images|badges|pdfjs)\//.test(cle0))) return fichier(cle0, false, req);
     if (lecture && cle0 === "config.js" && !(await session(req, env))) {   // sans session : seulement l'identité (pas la liste des applications)
       const reduit = String(FICHIERS["config.js"].data).split("\n").filter(l => CONFIG_PUBLIQUE.test(l)).join("\n");
       return new Response(req.method === "HEAD" ? null : reduit, { headers: { "content-type": MIME[".js"], "cache-control": "private, no-store", ...SECURITE } });
@@ -291,6 +307,7 @@ async function servir(req, env, ctx) {
     if (p.startsWith("/img/") && lecture) return imageDrive(env, p.slice(5), ctx, +url.searchParams.get("l"));
     if (p.startsWith("/miniature/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(11), ctx); }
     if (p.startsWith("/taille/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(8), ctx, true); }
+    if (p.startsWith("/document/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return documentDrive(env, p.slice(10)); }
     if (p.startsWith("/fichier/") && lecture) {
       if (s.user.fsggb === false || !auMoins(s.user.role, "chef_unite")) return erreur(403, "Document réservé aux chefs.");
       return pdfDrive(env, p.slice(9));

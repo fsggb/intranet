@@ -3,7 +3,7 @@
 //   node cloudflare/tests/temoin.mjs [dossier du dépôt] > avant.json   … remanier …   node cloudflare/tests/temoin.mjs > apres.json   puis comparer.
 import { d1 } from "./base-d1.mjs"; import crypto from "node:crypto"; import { resolve } from "node:path";
 const R = resolve(process.argv[2] || new URL("../..", import.meta.url).pathname);
-const T0 = Date.UTC(2026, 11, 20, 12); let tic = 0; Date.now = () => T0 + (tic += 1);
+const T0 = Date.UTC(2026, 11, 20, 12); let tic = 0; globalThis.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [T0])); } static now() { return T0 + (tic += 1); } };   // « aujourd'hui » est figé aussi : la référence ne vieillit pas
 let alea = 0; crypto.webcrypto.randomUUID; Object.defineProperty(globalThis.crypto, "randomUUID", { value: () => "00000000-0000-4000-8000-" + String(++alea).padStart(12, "0"), configurable: true });
 console.error = () => {};
 const auth = (await import(R + "/cloudflare/auth/index.js")).default;

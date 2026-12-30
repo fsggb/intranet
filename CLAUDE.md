@@ -67,3 +67,14 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
 - **Noyau du navigateur : `noyau.js`** (session, profil, simulation, signature, adresses). Les pages passent par `Hub.call` ; aucun autre fichier ne touche à `scouthub.token` / `scouthub.user`.
   Une panne (`e.reseau`) ne déconnecte jamais ; seule `e.expiree` ramène à la connexion. Avant fusion : `node scripts/tester-noyau.mjs`. `sso.js` reste volontairement autonome (sites extérieurs).
 - Changement voulu d'une réponse : `node cloudflare/tests/verifier.mjs` montre les écarts ; les relire, puis `--accepter`. Les données de ces tests sont inventées.
+
+## À ne pas défaire : versions de Claude (30/12/2026)
+Demande explicite du responsable : ChatGDB prend **toujours la dernière version de Claude**, sans mise à jour du code.
+- **Un seul endroit** : `cloudflare/src/chatgdb.js`. `dernieresVersions` lit la liste chez Anthropic (gardée 6 h), `modelesProposes` donne aux interfaces
+  la famille, l'identifiant, le nom et le prix, `envoyerClaude` fait TOUS les appels (relais `/chat` et messagerie d'aide). Pas de `fetch` direct vers l'API ailleurs.
+- On raisonne par **famille** (`haiku`, `sonnet`, `opus`), jamais par version. Les identifiants « 5-5 » de `REPLI` ne sont qu'un filet de sécurité.
+- Les versions récentes refusent leurs anciennes réflexions si le début de la conversation a changé (application ouverte dans le volet, résultats raccourcis).
+  `envoyerClaude` refait alors la demande sur la même version avec `drop_block` : sans cela, retour silencieux à la 5.5.
+- Contrôle : `node cloudflare/tests/modeles.mjs` (compris dans `verifier.mjs`). Haiku par défaut et Opus réservé à l'administrateur : choix de coût, ne pas changer sans demander.
+- `backend/Code.gs` cite encore des modèles : serveur abandonné, ne pas s'en inspirer.
+- La branche `claude/scout-hub-improvements-kzl2du` contient en plus `/avions` (abandonné) : ne pas la fusionner telle quelle ; partir de `main`.

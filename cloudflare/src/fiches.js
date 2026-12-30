@@ -21,8 +21,8 @@ async function brancheBrouillons(env) {
   const main = await ghJson(env, "/git/ref/heads/main"); if (!main.ok) throw new Error("Branche main introuvable.");
   const c = await ghJson(env, "/git/refs", { method: "POST", body: JSON.stringify({ ref: "refs/heads/" + FICHES.branche, sha: main.o.object.sha }) }); if (!c.ok) throw new Error("Création de la branche impossible.");
 }
-async function lireFichier(env, chemin, branche) { const r = await ghJson(env, "/contents/" + chemin.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(branche)); return r.ok && r.o && r.o.content != null ? { texte: texteB64(r.o.content), sha: r.o.sha } : null; }
-async function ecrireFichier(env, chemin, branche, texte, message, sha) { const r = await ghJson(env, "/contents/" + chemin.split("/").map(encodeURIComponent).join("/"), { method: "PUT", body: JSON.stringify({ message, content: b64texte(texte), branch: branche, ...(sha ? { sha } : {}) }) }); if (!r.ok) throw new Error("Écriture refusée par GitHub (" + r.status + ")."); }
+export async function lireFichier(env, chemin, branche) { const r = await ghJson(env, "/contents/" + chemin.split("/").map(encodeURIComponent).join("/") + "?ref=" + encodeURIComponent(branche)); return r.ok && r.o && r.o.content != null ? { texte: texteB64(r.o.content), sha: r.o.sha } : null; }
+export async function ecrireFichier(env, chemin, branche, texte, message, sha) { const r = await ghJson(env, "/contents/" + chemin.split("/").map(encodeURIComponent).join("/"), { method: "PUT", body: JSON.stringify({ message, content: b64texte(texte), branch: branche, ...(sha ? { sha } : {}) }) }); if (!r.ok) throw new Error("Écriture refusée par GitHub (" + r.status + ")."); }
 async function supprimerFichier(env, chemin, branche, sha, message) { const r = await ghJson(env, "/contents/" + chemin.split("/").map(encodeURIComponent).join("/"), { method: "DELETE", body: JSON.stringify({ message, sha, branch: branche }) }); if (!r.ok) throw new Error("Suppression refusée par GitHub (" + r.status + ")."); }
 const invalide = m => Object.assign(new Error(m), { valide: true });
 function construireFiche(c) {

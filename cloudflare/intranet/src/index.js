@@ -163,16 +163,18 @@ async function pdfDrive(env, chemin) {
 
 // Document du Drive (pièce de la rubrique Documentation) rendu en PDF, quel que soit son format d'origine : la visionneuse du portail n'a qu'un seul type à afficher,
 // et personne n'a besoin d'un compte Google. SEULEMENT avec le laissez-passer du serveur d'identité (/auth/document), jamais un identifiant libre.
-async function documentDrive(env, jetonDoc) {
+const BUREAU = /^application\/vnd\.(openxmlformats-officedocument\.(wordprocessingml|presentationml)|oasis\.opendocument\.(text|presentation))/;   // Word, PowerPoint, LibreOffice
+async function documentDrive(env, jetonDoc, original) {   // original : ChatGDB sait ouvrir ces fichiers tels quels (extraction.js)
   const cle = await verifierDocument(env, jetonDoc); if (!cle.startsWith("i:")) return erreur(404, "Document inconnu ou lien expiré.");
   try {
     const auto = { headers: { authorization: "Bearer " + await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", "") } }, base = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(cle.slice(2));
     const m = await fetch(base + "?supportsAllDrives=true&fields=mimeType,size,trashed", auto); if (!m.ok) return erreur(404, "Document inconnu.");
     const f = await m.json(); if (f.trashed || (+f.size || 0) > 3e7) return erreur(404, "Document inconnu.");
     const exporte = /^application\/vnd\.google-apps\.(document|presentation|drawing)$/.test(f.mimeType);
-    if (!exporte && f.mimeType !== "application/pdf") return erreur(415, "Format sans rendu PDF.");   // tableur, Word : la page garde l'aperçu de Google
+    const bureau = original && BUREAU.test(f.mimeType);
+    if (!exporte && !bureau && f.mimeType !== "application/pdf") return erreur(415, "Format sans rendu PDF.");   // tableur, Word : la page garde l'aperçu de Google
     const r = await fetch(exporte ? base + "/export?mimeType=application/pdf" : base + "?alt=media&supportsAllDrives=true", auto); if (!r.ok) return erreur(415, "Rendu PDF impossible.");
-    return new Response(r.body, { headers: { "content-type": "application/pdf", "content-disposition": "inline", "cache-control": "private, max-age=600", ...SECURITE } });
+    return new Response(r.body, { headers: { "content-type": bureau ? "application/octet-stream" : "application/pdf", "content-disposition": bureau ? "attachment" : "inline", "cache-control": "private, max-age=600", ...SECURITE } });
   } catch { return erreur(502, "Document momentanément indisponible."); }
 }
 
@@ -307,7 +309,7 @@ async function servir(req, env, ctx) {
     if (p.startsWith("/img/") && lecture) return imageDrive(env, p.slice(5), ctx, +url.searchParams.get("l"));
     if (p.startsWith("/miniature/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(11), ctx); }
     if (p.startsWith("/taille/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(8), ctx, true); }
-    if (p.startsWith("/document/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return documentDrive(env, p.slice(10)); }
+    if (p.startsWith("/document/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return documentDrive(env, p.slice(10), url.searchParams.get("original") === "1"); }
     if (p.startsWith("/fichier/") && lecture) {
       if (s.user.fsggb === false || !auMoins(s.user.role, "chef_unite")) return erreur(403, "Document réservé aux chefs.");
       return pdfDrive(env, p.slice(9));

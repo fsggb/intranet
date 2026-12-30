@@ -47,7 +47,9 @@
   function points(noms) {
     let p = fil.querySelector(".gc-frappe");
     if (!noms || !noms.length) { if (p) p.remove(); return; }
-    if (!p) { p = el("div", "gc-ligne gc-frappe"); p.append(avatar(noms[0], noms[0] === "Claude G."), el("div", "gc-points")); p.lastChild.append(el("i"), el("i"), el("i")); p.lastChild.title = noms.join(", ") + " écrit…"; fil.append(p); bas(); }
+    if (!p) { p = el("div", "gc-ligne gc-frappe"); const ia = noms[0] === "Claude G." && window.GdbAttente, z = el("div", ia ? "gc-attente" : "gc-points"); p.append(avatar(noms[0], noms[0] === "Claude G."), z);
+      if (ia) z.append(el("gdb-attente")); else z.append(el("i"), el("i"), el("i"));   // Claude G. : l'attente de ChatGDB (attente.js) ; une personne : trois points
+      z.title = noms.join(", ") + " écrit…"; fil.append(p); bas(); }
     else fil.append(p);   // reste en bas du fil
   }
   function vide() { fil.textContent = ""; dernier = 0; dernierJour = ""; dernierBulle = null; }

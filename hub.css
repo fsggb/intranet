@@ -654,7 +654,7 @@ main.aide-pleine{box-sizing:border-box}
 .tuile-attente{min-height:78px;border-radius:12px;animation:attente 1.4s ease-in-out infinite}.dash-cards .tuile-attente{min-height:140px}
 @keyframes attente{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.photo{transition:none}.tuile-attente{animation:none}}
 /* Lecteur de PDF (lecteur.js) */
-.ex-page{margin:0!important}
+main:has(.ex-page){zoom:1}   /* un document prend tout l'écran : pas la réduction du téléphone */
 .lec{position:absolute;inset:0;display:flex;flex-direction:column;background:#e9ebf2}
 .lec-barre{flex:none;display:flex;align-items:center;gap:6px;padding:6px 12px;background:#fff;border-bottom:1px solid #d9dce8;color:#000761}
 .lec-barre a{display:inline-flex;align-items:center;text-decoration:none}.lec-barre :is(button,a){min-width:40px;min-height:36px;padding:0 12px;border:1px solid #c9cfe0;border-radius:8px;background:#fff;color:#000761;font:inherit;font-weight:600;cursor:pointer}.lec-barre :is(button,a):hover{background:#eef0f8}

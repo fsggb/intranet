@@ -4,11 +4,11 @@
 import { quiEstCe } from "./noyau/comptes.js";
 import { envoyerMail } from "./noyau/google.js";
 import { lireFeuille } from "./noyau/feuilles.js";
-import { cleClaude, entetesClaude } from "./chatgdb.js";
+import { cleClaude, envoyerClaude, REPLI } from "./chatgdb.js";
 import { passages, carteTexte, outilConnaissances, OUTILS_BASE } from "./chatgdb-outils.js";
 import { verifierHumain, MSG_ROBOT } from "./noyau/robots.js";
 
-const MODELE = "claude-haiku-5-5", MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 8000;
+const MODELE = REPLI.haiku /* dernière version de Haiku : voir envoyerClaude */, MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 8000;
 const IA_NOM = "Claude G.";
 const SIGNATURE = "\n\nFSS\n" + IA_NOM;
 
@@ -109,7 +109,7 @@ async function appelIA(env, fil, qui) {
   const lecture = env.CHATGDB ? OUTILS_BASE : [];
   // Il peut lire plus loin dans la base avant de répondre : trois lectures au plus, la dernière demande se fait sans outil.
   for (let tour = 0; ; tour++) {
-    const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 800, system, messages, ...(lecture.length ? { tools: lecture, tool_choice: { type: tour < 3 ? "auto" : "none" } } : {}) }) });
+    const res = await envoyerClaude(env, cle, { model: MODELE, max_tokens: 800, system, messages, ...(lecture.length ? { tools: lecture, tool_choice: { type: tour < 3 ? "auto" : "none" } } : {}) });
     if (!res.ok) throw new Error("Claude " + res.status);
     const j = await res.json(), demandes = (j.content || []).filter(b => b.type === "tool_use");
     if (j.stop_reason !== "tool_use" || !demandes.length || tour >= 3) return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();

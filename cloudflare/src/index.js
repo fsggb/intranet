@@ -13,7 +13,7 @@
 // Secrets : ANTHROPIC_KEY (clé Claude), RELAIS_SECRET (signature du jeton du relais).
 import { enc, hex } from "./noyau/base.js";
 import { serveur } from "./noyau/http.js";
-import { verifierJeton, famille, ADMIN_SEUL, PRIX_FAMILLE, MAX_JETONS, dernieresVersions, etatCredits, enregistrer, cleClaude, entetesClaude, dicteeServeur } from "./chatgdb.js";
+import { verifierJeton, famille, ADMIN_SEUL, MAX_JETONS, modelesProposes, etatCredits, enregistrer, cleClaude, envoyerClaude, dicteeServeur } from "./chatgdb.js";
 import { fiches } from "./fiches.js";
 import { tuileIgn } from "./cartes.js";
 import { lienCourt } from "./liens.js";
@@ -42,7 +42,7 @@ async function traiter({ req, env, ctx, url, chemin, entetes, json, erreur }) {
 
   if (chemin === "/dictee") return dicteeServeur(req, env, qui, admin, json, erreur);
   if (chemin.startsWith("/fiches/")) return admin ? fiches(req, env, url, qui, json, erreur) : erreur(403, "Réservé à l'administrateur.");
-  if (chemin === "/claude/modeles") { const d = await dernieresVersions(env) || {}; return json(200, { ok: true, modeles: Object.entries(d).filter(([f]) => admin || !ADMIN_SEUL.has(f)).map(([f, m]) => ({ famille: f, id: m.id, nom: m.nom, prix: PRIX_FAMILLE[f] })) }); }
+  if (chemin === "/claude/modeles") return json(200, { ok: true, modeles: await modelesProposes(env, admin) });
   if (chemin === "/credits") return json(200, { ok: true, ...(await etatCredits(env, qui)) });
 
   if (chemin === "/chat" || chemin === "/") {
@@ -55,17 +55,13 @@ async function traiter({ req, env, ctx, url, chemin, entetes, json, erreur }) {
     const fam = famille(corps.model);
     if (!fam || !/^claude-[a-z]+-[0-9][0-9a-z.\-]*$/.test(corps.model)) return erreur(400, "Modèle non autorisé.");
     if (ADMIN_SEUL.has(fam) && !admin) return erreur(403, "Ce modèle est réservé à l'administrateur.");
-    const demande = corps.model, derniere = await dernieresVersions(env);
-    if (derniere && derniere[fam]) corps.model = derniere[fam].id;
     corps.max_tokens = Math.min(+corps.max_tokens || 2000, MAX_JETONS);
     corps.stream = true;
     corps.metadata = { user_id: hex(await crypto.subtle.digest("SHA-256", enc.encode(String(qui.e)))).slice(0, 32) };   // identifiant opaque
     // La clé vient du Secrets Store du compte (liaison avec .get()) ou d'un secret propre au Worker (texte)
     const cle = await cleClaude(env);
     if (!cle) return erreur(503, "Clé Claude absente du serveur Cloudflare.");
-    const appelerClaude = () => fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify(corps) });
-    let res = await appelerClaude();
-    if ((res.status === 400 || res.status === 404) && corps.model !== demande) { corps.model = demande; res = await appelerClaude(); }   // la dernière version refuse : version demandée
+    const res = await envoyerClaude(env, cle, corps);   // choisit la dernière version de la famille et met corps.model à jour
     if (!res.ok || !res.body) return new Response(res.body, { status: res.status, headers: { ...entetes, "content-type": res.headers.get("content-type") || "application/json" } });
     const [pourNavigateur, pourCompte] = res.body.tee();
     ctx.waitUntil(enregistrer(env, qui.e, corps.model, pourCompte).catch(() => {}));

@@ -75,6 +75,9 @@ export async function enregistrer(env, email, modele, flux) {
 // (Haiku, Sonnet, Opus) : une nouvelle version de Claude n'impose aucune mise à jour du site. Si la liste est indisponible, ou si la
 // dernière version refuse la requête, la version demandée est utilisée telle quelle.
 let memoModeles = { t: 0, v: null };
+// Versions sûres, utilisées si la liste est indisponible ou si la toute dernière version refuse la requête
+export const REPLI = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5", opus: "claude-opus-5-5" };
+const version = id => { const m = /^claude-(?:haiku|sonnet|opus)-(\d{1,2})(?:-(\d{1,2}))?$/.exec(String(id || "")); return m ? +m[1] * 100 + (+m[2] || 0) : 0; };   // 0 : instantané daté ou variante
 export const cleClaude = env => secret(env.ANTHROPIC_KEY);
 export function entetesClaude(env, cle) { return { "content-type": "application/json", "x-api-key": cle, "anthropic-version": "2023-06-01", ...(env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": String(env.ANTHROPIC_WORKSPACE_ID).trim() } : {}) }; }
 export async function dernieresVersions(env) {
@@ -85,12 +88,34 @@ export async function dernieresVersions(env) {
     if (!res.ok) return memoModeles.v;
     const liste = (await res.json()).data || [], v = {};
     for (const m of liste) {
-      const f = famille(m.id); if (!f || /-\d{8}$/.test(m.id)) continue;         // les versions datées sont d'anciens instantanés
-      if (!v[f] || String(m.created_at) > String(v[f].created_at)) v[f] = { id: m.id, nom: m.display_name || m.id, created_at: m.created_at };
+      const f = famille(m.id), n = version(m.id); if (!f || !n) continue;
+      if (!v[f] || n > version(v[f].id)) v[f] = { id: m.id, nom: String(m.display_name || m.id).replace(/^Claude /, ""), created_at: m.created_at };
     }
     if (Object.keys(v).length) memoModeles = { t: Date.now(), v };
   } catch { /* garde la dernière liste connue */ }
   return memoModeles.v;
+}
+// Les familles proposées à une personne, avec le nom de leur dernière version (affiché tel quel par les interfaces)
+export async function modelesProposes(env, admin) {
+  const d = await dernieresVersions(env) || {};
+  return Object.keys(REPLI).filter(f => admin || !ADMIN_SEUL.has(f)).map(f => ({ famille: f, id: d[f] ? d[f].id : REPLI[f], nom: d[f] ? d[f].nom : nomDe(REPLI[f]), prix: PRIX_FAMILLE[f] }));
+}
+const nomDe = id => { const [, f, a, b] = String(id).split("-"); return f[0].toUpperCase() + f.slice(1) + " " + a + (b ? "." + b : ""); };
+// Envoie une requête à la dernière version de la famille de corps.model ; tous les appels à Claude passent par ici.
+// Les versions récentes refusent leurs réflexions passées si le début de la conversation a changé depuis (état d'une application, anciens
+// résultats raccourcis) : la requête est alors refaite sur la MÊME version en écartant ces réflexions, au lieu de retomber sur une ancienne.
+export async function envoyerClaude(env, cle, corps) {
+  const f = famille(corps.model), d = await dernieresVersions(env);
+  if (d && d[f]) corps.model = d[f].id;
+  const envoi = (c, plus) => fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { ...entetesClaude(env, cle), ...plus }, body: JSON.stringify(c) });
+  let res = await envoi(corps);
+  if (res.status === 400 && /different conversation|block_binding/.test(await res.clone().text()))
+    res = await envoi({ ...corps, thinking: { ...(corps.thinking || { type: "adaptive" }), block_binding: { prefix_mismatch_behavior: "drop_block" } } }, { "anthropic-beta": "thinking-binding-controls-2026-08-01" });
+  if ((res.status === 400 || res.status === 404) && REPLI[f] && corps.model !== REPLI[f]) {
+    console.log("Claude : " + corps.model + " refuse (" + res.status + "), repli sur " + REPLI[f] + " : " + (await res.clone().text()).slice(0, 300));
+    corps.model = REPLI[f]; res = await envoi(corps);
+  }
+  return res;
 }
 
 // ---------- DICTÉE VOCALE POUR TOUS (ChatGDB) : Whisper (Workers AI), segments de parole de 50 s au plus ----------

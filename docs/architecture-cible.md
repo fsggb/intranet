@@ -11,6 +11,8 @@ Principe : **GitHub = le code, Cloudflare = l'hébergement et les services, Goog
    - `scouthub` : API du portail (outils, documentation, entrées, miniatures).
 3. **Google Sheets / Drive** par les API Google (compte de service) : la feuille est la source ; D1 en est le cache rapide.
 
+Le code commun aux services et celui commun aux pages sont chacun dans un noyau unique : voir `docs/noyau.md`.
+
 ## Données : feuille → D1
 - Synchronisation complète chaque soir à **23 h (heure de Paris)**, juste avant le renouvellement du quota d'écriture de D1.
 - À l'arrivée d'une personne : vérification légère de la date de modification du classeur (Drive `modifiedTime`) ; inchangé = rien ; changé = seules les lignes modifiées sont réécrites (synchro différentielle par empreinte de ligne).

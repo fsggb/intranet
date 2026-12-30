@@ -1,8 +1,10 @@
-// ---------- Relais ChatGDB : vérifie le jeton signé par Apps Script (backend/Code.gs), applique les limites de
+// ---------- Relais ChatGDB : vérifie le jeton du relais, applique les limites de
 // crédits, transmet la requête à Claude et renvoie la réponse au fil de l'eau ; la consommation est enregistrée
 // dans D1 (table usage) une fois la réponse terminée. Aussi : dictée vocale (Whisper) pour tous les comptes.
 // Secret : ANTHROPIC_KEY (clé Claude, jamais visible du navigateur).
-import { enc, hex, b64url, neuronsJour, neuronsAjouter, jourUtc, NEURONS_PAR_MINUTE } from "./commun.js";
+import { deB64url, egal, enc, hex, hmac, jourUtc, secret, versB64url } from "./noyau/base.js";
+import { tables } from "./noyau/tables.js";
+import { neuronsJour, neuronsAjouter, NEURONS_PAR_MINUTE } from "./neurones.js";
 import { paroleWav, HALLUCINATION } from "./voix.js";
 
 // Prix connus ($ par million de jetons : entrée, sortie), par version ; une version inconnue (plus récente) prend le prix de sa famille.
@@ -13,16 +15,15 @@ export const famille = id => { const m = /^claude-(haiku|sonnet|opus)-/.exec(Str
 const prixDe = id => MODELES[id] || PRIX_FAMILLE[famille(id)] || PRIX_FAMILLE.haiku;   // $ par million de jetons (entrée, sortie)
 export const MAX_JETONS = 128000, CREDIT_DOLLARS = 0.001;       // plafond de sécurité très large : la vraie limite est celle du modèle (Claude la signale)
 
-// Jeton = charge (JSON en base64url : e = adresse, r = rôle, x = expiration) + "." + HMAC-SHA256 hexadécimal
-export async function verifierJeton(jeton, secret) {
+// Jeton du relais, remis par /chatgdb/rapide et vérifié ici : charge (JSON en base64url : e = adresse, r = rôle, x = expiration) + "." + HMAC-SHA256.
+export async function signerJeton(env, email, role) {
+  const charge = versB64url(enc.encode(JSON.stringify({ e: email, r: role, b: 0, x: Date.now() + 15 * 60 * 1000 })));
+  return charge + "." + hex(await hmac(env.RELAIS_SECRET, charge));
+}
+export async function verifierJeton(jeton, cle) {
   const [charge, signature] = String(jeton || "").split(".");
-  if (!charge || !signature || !secret) return null;
-  const cle = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const attendu = hex(await crypto.subtle.sign("HMAC", cle, enc.encode(charge)));
-  if (attendu.length !== signature.length) return null;
-  let diff = 0; for (let i = 0; i < attendu.length; i++) diff |= attendu.charCodeAt(i) ^ signature.charCodeAt(i);
-  if (diff) return null;
-  let p; try { p = JSON.parse(new TextDecoder().decode(b64url(charge))); } catch { return null; }
+  if (!charge || !signature || !cle || !egal(hex(await hmac(cle, charge)), signature)) return null;
+  let p; try { p = JSON.parse(new TextDecoder().decode(deB64url(charge))); } catch { return null; }
   return p && p.e && p.x > Date.now() ? p : null;
 }
 function cout(modele, u, recherches) {
@@ -74,7 +75,10 @@ export async function enregistrer(env, email, modele, flux) {
 // (Haiku, Sonnet, Opus) : une nouvelle version de Claude n'impose aucune mise à jour du site. Si la liste est indisponible, ou si la
 // dernière version refuse la requête, la version demandée est utilisée telle quelle.
 let memoModeles = { t: 0, v: null };
-export async function cleClaude(env) { return env.ANTHROPIC_KEY && typeof env.ANTHROPIC_KEY.get === "function" ? await env.ANTHROPIC_KEY.get() : env.ANTHROPIC_KEY; }
+// Versions sûres, utilisées si la liste est indisponible ou si la toute dernière version refuse la requête
+export const REPLI = { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5", opus: "claude-opus-5-5" };
+const version = id => { const m = /^claude-(?:haiku|sonnet|opus)-(\d{1,2})(?:-(\d{1,2}))?$/.exec(String(id || "")); return m ? +m[1] * 100 + (+m[2] || 0) : 0; };   // 0 : instantané daté ou variante
+export const cleClaude = env => secret(env.ANTHROPIC_KEY);
 export function entetesClaude(env, cle) { return { "content-type": "application/json", "x-api-key": cle, "anthropic-version": "2023-06-01", ...(env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": String(env.ANTHROPIC_WORKSPACE_ID).trim() } : {}) }; }
 export async function dernieresVersions(env) {
   if (memoModeles.v && Date.now() - memoModeles.t < 6 * 3600e3) return memoModeles.v;
@@ -84,18 +88,39 @@ export async function dernieresVersions(env) {
     if (!res.ok) return memoModeles.v;
     const liste = (await res.json()).data || [], v = {};
     for (const m of liste) {
-      const f = famille(m.id); if (!f || /-\d{8}$/.test(m.id)) continue;         // les versions datées sont d'anciens instantanés
-      if (!v[f] || String(m.created_at) > String(v[f].created_at)) v[f] = { id: m.id, nom: m.display_name || m.id, created_at: m.created_at };
+      const f = famille(m.id), n = version(m.id); if (!f || !n) continue;
+      if (!v[f] || n > version(v[f].id)) v[f] = { id: m.id, nom: String(m.display_name || m.id).replace(/^Claude /, ""), created_at: m.created_at };
     }
     if (Object.keys(v).length) memoModeles = { t: Date.now(), v };
   } catch { /* garde la dernière liste connue */ }
   return memoModeles.v;
 }
+// Les familles proposées à une personne, avec le nom de leur dernière version (affiché tel quel par les interfaces)
+export async function modelesProposes(env, admin) {
+  const d = await dernieresVersions(env) || {};
+  return Object.keys(REPLI).filter(f => admin || !ADMIN_SEUL.has(f)).map(f => ({ famille: f, id: d[f] ? d[f].id : REPLI[f], nom: d[f] ? d[f].nom : nomDe(REPLI[f]), prix: PRIX_FAMILLE[f] }));
+}
+const nomDe = id => { const [, f, a, b] = String(id).split("-"); return f[0].toUpperCase() + f.slice(1) + " " + a + (b ? "." + b : ""); };
+// Envoie une requête à la dernière version de la famille de corps.model ; tous les appels à Claude passent par ici.
+// Les versions récentes refusent leurs réflexions passées si le début de la conversation a changé depuis (état d'une application, anciens
+// résultats raccourcis) : la requête est alors refaite sur la MÊME version en écartant ces réflexions, au lieu de retomber sur une ancienne.
+export async function envoyerClaude(env, cle, corps) {
+  const f = famille(corps.model), d = await dernieresVersions(env);
+  if (d && d[f]) corps.model = d[f].id;
+  const envoi = (c, plus) => fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { ...entetesClaude(env, cle), ...plus }, body: JSON.stringify(c) });
+  let res = await envoi(corps);
+  if (res.status === 400 && /different conversation|block_binding/.test(await res.clone().text()))
+    res = await envoi({ ...corps, thinking: { ...(corps.thinking || { type: "adaptive" }), block_binding: { prefix_mismatch_behavior: "drop_block" } } }, { "anthropic-beta": "thinking-binding-controls-2026-08-01" });
+  if ((res.status === 400 || res.status === 404) && REPLI[f] && corps.model !== REPLI[f]) {
+    console.log("Claude : " + corps.model + " refuse (" + res.status + "), repli sur " + REPLI[f] + " : " + (await res.clone().text()).slice(0, 300));
+    corps.model = REPLI[f]; res = await envoi(corps);
+  }
+  return res;
+}
 
 // ---------- DICTÉE VOCALE POUR TOUS (ChatGDB) : Whisper (Workers AI), segments de parole de 50 s au plus ----------
 // Claude, via son API, ne transcrit pas la parole (il lit du texte, des images et des PDF) : la dictée passe par Whisper.
 // Garde-fous : jeton valide, budget gratuit du jour (coupure à 80 %), plafond par personne et par jour (DICTEE_MIN_JOUR minutes, 20 par défaut).
-let dicteesPret = false;
 export async function dicteeServeur(req, env, qui, admin, json, erreur) {
   let c; try { c = await req.json(); } catch { return erreur(400, "Requête invalide."); }
   const audio = String(c.audio || ""); if (!audio) return erreur(400, "Audio absent.");
@@ -108,7 +133,7 @@ export async function dicteeServeur(req, env, qui, admin, json, erreur) {
   const verif = (async () => {
     const etat = await neuronsJour(env);
     if (etat.utilises >= etat.budget * etat.coupure) return { refus: erreur(429, "La dictée vocale est suspendue pour aujourd'hui (budget gratuit atteint) : utilisez la dictée de votre clavier ou réessayez demain.") };
-    if (!dicteesPret) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS dictees (jour TEXT NOT NULL, qui TEXT NOT NULL, s REAL NOT NULL DEFAULT 0, PRIMARY KEY (jour, qui))").run(); dicteesPret = true; }
+    await tables(env, "dictees");
     const ligne = await env.DB.prepare("SELECT s FROM dictees WHERE jour = ? AND qui = ?").bind(jourUtc(), qui.e).first(), deja = ligne ? ligne.s : 0;
     if (!apercu && deja >= plafond) return { refus: erreur(429, "Limite de dictée du jour atteinte (" + Math.round(plafond / 60) + " minutes) : reprenez demain, ou dictez avec le clavier de votre appareil.") };
     return { deja };

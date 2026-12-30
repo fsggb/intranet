@@ -1,6 +1,6 @@
 // ---------- Liens courts Google Maps (maps.app.goo.gl…) : l'adresse complète est lue ici, car un navigateur ne peut pas la lire lui-même ----------
 // Seules les adresses de Google Maps sont suivies (liste blanche à chaque redirection), 6 redirections au plus ; seules les pages du site appellent.
-const HOTES_MAPS = /^(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.google\.[a-z.]{2,6}|www\.google\.[a-z.]{2,6}|google\.[a-z.]{2,6}|consent\.google\.com)$/;
+const HOTES_MAPS = /^(maps\.app\.goo\.gl|goo\.gl|g\.co|(maps\.|www\.)?google\.(com|fr|be|ch|lu|ca|it|es|de|pt|nl|ie|pl|at|co\.uk)|consent\.google\.com)$/;
 export async function lienCourt(req, env, url) {
   const rep = (s, o) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "cache-control": "public, max-age=3600" } });
   const ref = req.headers.get("Referer") || req.headers.get("Origin") || "", ok = String(env.ORIGINES || "").split(",").map(x => x.trim()).filter(Boolean).concat(["http://localhost", "http://127.0.0.1"]);

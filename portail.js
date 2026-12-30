@@ -12,7 +12,7 @@
   // Aucune liste de secours dans le code : tant que la feuille n'a pas répondu une première fois, il n'y a rien à montrer.
   // Sur l'intranet, les applications hébergées sur GitHub Pages sont servies par le même site (même connexion, même panneau ChatGDB).
   const RELAYEES = /^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|SoLeadWorks|ScoutDraft|ScoutCAD|ChatGDB)(\/|$)/;
-  const surIntranet = () => !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
+  const { surIntranet } = Noyau;
   const reecrire = u => Hub.adresseOutil(u);
   function modelePilote(outils, layout) {
     const secs = (layout.sections || []).slice().sort((a, b) => (a.ordre || 0) - (b.ordre || 0)).map(x => ({ id: x.id, titre: x.titre, haut: false, ligne: x.ligne || "r-" + x.id, ordre: x.ordre }));

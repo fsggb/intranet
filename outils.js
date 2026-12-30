@@ -2,34 +2,25 @@
 // à 4 onglets, reprise de l'ancien intranet). Accessible sans compte : seules les applications publiques s'affichent.
 (() => {
   "use strict";
-  const { $, store, masquePerso, toggleMasquePerso: toggleMasqueBase } = Hub;
+  const { $, masquePerso, toggleMasquePerso: toggleMasqueBase } = Hub;
   const toggleMasquePerso = id => { toggleMasqueBase(id); renderApps(); Hub.enregistrerAction({ libelle: "masquer / afficher un outil", annuler: () => { toggleMasqueBase(id); renderApps(); }, refaire: () => { toggleMasqueBase(id); renderApps(); } }); };
 
   const ICONE_OEIL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const ICONE_OEIL_BARRE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19C5.5 19 2 12 2 12a19 19 0 0 1 4.1-5.1M9.9 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-2.2 3.2M1 1l22 22"/></svg>';
-  const adminReel = () => Hub.edition() && !!window.SCOUTHUB_AUTH_API;   // l'organisation directe n'existe qu'en mode édition   // l'organisation directe des outils n'existe que sur l'intranet
+  const adminReel = () => Hub.edition();   // l'organisation directe n'existe qu'en mode édition
   function tile(a) {
     const link = document.createElement("a"); link.dataset.app = a.id;
     if (adminReel()) { link.draggable = true; link.setAttribute("aria-roledescription", "outil déplaçable"); }
     link.className = "app-tile" + (a.featured ? " featured" : "") + (a.masque ? " is-hidden" : ""); link.href = Portail.safeUrl(a.url) ? a.url : "#";
     if (!a.local) { link.target = "_blank"; link.rel = "noopener"; }
-    // La boutique : la personne connectée à ScoutHub y arrive connectée (code à usage unique, jamais la session).
-    let hote = ""; try { hote = new URL(a.url, location.href).host; } catch {}
     // Application extérieure branchée sur la connexion unifiée (propriété « sso » de config.js = identifiant dans
     // APPS_AUTORISEES) : code à usage unique (60 s) ajouté à l'adresse, que l'application échange auprès de auth.fsggb.workers.dev.
     if (a.sso) link.addEventListener("click", ev => {
-      if (!store.get()) return;
+      if (!Hub.token) return;
       ev.preventDefault();
       const w = a.local ? null : window.open("about:blank", "_blank");
       const aller = u => { if (w) w.location.href = u; else location.href = u; };
       Hub.call("echange", { aud: a.sso }).then(o => { const u = new URL(a.url); u.searchParams.set("code", o.code); u.searchParams.set("aud", a.sso); aller(u.href); }).catch(() => aller(a.url));
-    });
-    else if (hote === "boutique.fsggb.fr") link.addEventListener("click", ev => {
-      if (!store.get() || !window.SCOUTHUB_API) return;
-      ev.preventDefault();
-      const w = window.open("about:blank", "_blank");
-      const aller = u => { if (w) w.location.href = u; else location.href = u; };
-      Hub.call("passe").then(o => { const u = new URL(a.url); u.searchParams.set("sh", o.code); aller(u.href); }).catch(() => aller(a.url));
     });
     // Administrateur : ✎ renommer / décrire (et, pour un outil ajouté, changer son public).
     if (adminReel()) {
@@ -195,10 +186,10 @@
     box.append(g);
   }
 
-  if (store.get() && window.SCOUTHUB_API) {
+  if (Hub.token) {
     Hub.user = Hub.cachedUser();
     montrer();
     Hub.call("me").then(o => { const avant = JSON.stringify(Hub.user); Hub.user = o.user; Hub.cacheUser(o.user); if (JSON.stringify(o.user) !== avant) montrer(); })
-      .catch(e => { if (e && e.reseau) return; store.set(null); Hub.user = null; Portail.model = null; montrer(); });
+      .catch(e => { if (e && e.reseau) return; Noyau.session.fermer(); Hub.user = null; Portail.model = null; montrer(); });
   } else montrer();
 })();

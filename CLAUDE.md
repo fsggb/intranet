@@ -1,6 +1,6 @@
-# ScoutHub : notes pour Claude
+# Intranet FSGGB (anciennement ScoutHub) : notes pour Claude
 
-Portail des applications de la FSGGB (fsggb.github.io/ScoutHub). Réponds à l'utilisateur en français.
+Portail des applications de la FSGGB (fsggb.github.io/intranet). Réponds à l'utilisateur en français.
 
 ## Outils à (ré)installer dans une nouvelle session, quand on en a besoin
 Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et sont à réinstaller.
@@ -38,7 +38,6 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
   elles sont gardées sur le serveur (tables `outil_modifs`, `dispo_attente`, `textes`) et s'appliquent quand même.
 - **ScoutHub est une plateforme de routage** : portail, connexion, administration, assemblage des applications (`apps.txt`, `.github/workflows/pages.yml`).
   Chaque application garde son contenu dans son dépôt.
-- fsggb.github.io/ScoutHub reste utilisable seul (`config.js` : `SCOUTHUB_LEGACY` selon l'adresse) : sans serveur, aucune donnée sensible.
 - Base de connaissances de ChatGDB : dans le dépôt **ChatGDB** (`connaissances/src/**.md`, `scripts/connaissances.mjs`) ; le Worker `scouthub` la lit via la liaison `CHATGDB`.
 - Tests de l'interface : créer un compte `test-*@fsggb.fr` + session dans D1 (jamais de vrai jeton administrateur), intercepter les écritures, supprimer ensuite.
 - Un contrôle de sécurité bloque les suppressions massives en base et les partages de fichiers Drive : demander à l'utilisateur.
@@ -54,4 +53,17 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
 - Un Worker par outil : l'intranet sert `/ChatGDB/*` via la liaison `CHATGDB`. Ajouter un outil = table `OUTILS` dans `cloudflare/intranet/src/index.js`
   + liaison dans `cloudflare/intranet/wrangler.jsonc` (le Worker de l'outil doit exister avant).
 - Accès chef : feuille « Groupes et unités » (synchronisation à 23 h UTC, vérification à l'arrivée, ou Administration > Données > Tout synchroniser).
-- Avant de fusionner : `node scripts/verifier-syntaxe.mjs` (syntaxe en mode module, comme Cloudflare ; `node --check x.js` seul donne de faux « OK » : un accent grave non échappé dans un texte avait bloqué le Worker `scouthub` du 10 au 12/12/2026 sans alerte) et `node scripts/verifier-routes.mjs` (chaque adresse appelée par `common.js` doit exister dans `cloudflare/src/auth.js` : une route avait disparu lors d'une réécriture).
+- **Cahier des charges** : `docs/cahier-des-charges.md` (à lire avant toute évolution). **Sécurité** : `docs/protection-des-donnees.md`.
+- Page HTML modifiée (script en ligne, nouveau serveur appelé) : relancer `node scripts/csp.mjs`. Pas de `onclick="…"` ni de second script en ligne.
+- Avant de fusionner : `node scripts/csp.mjs --verifier`, `node scripts/verifier-syntaxe.mjs` (syntaxe en mode module, comme Cloudflare ; `node --check x.js` seul donne de faux « OK » : un accent grave non échappé dans un texte avait bloqué le Worker `scouthub` du 10 au 12/12/2026 sans alerte), `node scripts/verifier-routes.mjs` (chaque adresse appelée par le portail doit exister dans la table `ROUTES` de `cloudflare/src/auth.js`) et `node cloudflare/tests/verifier.mjs` (réponses du serveur et sécurité, en une seconde). GitHub les refait à chaque envoi (`.github/workflows/tests.yml`).
+
+## Noyau du serveur (24/12/2026) : une règle = un seul endroit
+- `cloudflare/src/noyau/` est commun à TOUS les Workers. Ne jamais recopier une de ces fonctions ailleurs :
+  `base.js` (empreintes, encodages, secrets, classe `Erreur`), `roles.js` (rôles, qui partage quoi), `http.js` (`serveur({...})` : origines, réponses, erreurs),
+  `tables.js` (définition des tables créées à la volée), `sessions.js`, `appareil.js` (signature par l'appareil), `robots.js`, `google.js`, `feuilles.js` (lecture/écriture du classeur),
+  `comptes.js` (qui est qui, quelle portée), `visibilite.js` (public d'une entrée).
+- `cloudflare/src/identite/` : les adresses `/auth/*`, un fichier par sujet, chacun exporte `routes`. Nouvelle adresse = une ligne dans `routes` ; pour refuser : `throw new Erreur(message, code)`.
+- Mode d'emploi complet (serveur et navigateur) : `docs/noyau.md`.
+- **Noyau du navigateur : `noyau.js`** (session, profil, simulation, signature, adresses). Les pages passent par `Hub.call` ; aucun autre fichier ne touche à `scouthub.token` / `scouthub.user`.
+  Une panne (`e.reseau`) ne déconnecte jamais ; seule `e.expiree` ramène à la connexion. Avant fusion : `node scripts/tester-noyau.mjs`. `sso.js` reste volontairement autonome (sites extérieurs).
+- Changement voulu d'une réponse : `node cloudflare/tests/verifier.mjs` montre les écarts ; les relire, puis `--accepter`. Les données de ces tests sont inventées.

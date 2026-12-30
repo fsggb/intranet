@@ -3,7 +3,7 @@
 // connaissances/brouillons/. Elle n'est publiée (branche main, connaissances/src/) que quand l'administrateur la valide (/fiches/valider).
 // Garde-fous fixes, vérifiés ici et non par une IA : administrateur seul, un seul dépôt, deux dossiers, identifiant en minuscules-tirets,
 // taille et nombre par jour plafonnés, jamais d'écrasement par un brouillon, journal = historique git.
-import { enc, jourUtc } from "./commun.js";
+import { enc, jourUtc } from "./noyau/base.js";
 
 const FICHES = { branche: "brouillons", dossierBrouillons: "connaissances/brouillons/", dossierFiches: "connaissances/src/", maxCar: 6000, maxLignes: 120, parJour: 20 };
 const idFiche = v => /^[a-z0-9][a-z0-9-]{2,63}$/.test(v) ? v : "";

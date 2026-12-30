@@ -13,7 +13,7 @@
   const mode = p.get("mode") === "popup" ? "popup" : "redirect", state = (p.get("state") || "").slice(0, 200), challenge = p.get("challenge") || "", nom = (p.get("nom") || "").slice(0, 60);
   const scopes = (p.get("scopes") || "profil").split(/[\s,]+/).filter(x => /^[a-z0-9._:\/-]{1,80}$/i.test(x)).slice(0, 20);
   let retour = "", origine = "";
-  if (mode === "redirect") { try { const u = new URL(p.get("retour") || ""); retour = u.href; origine = u.origin; } catch { origine = ""; } }
+  if (mode === "redirect") { try { const u = new URL(p.get("retour") || ""); if (/^https?:$/.test(u.protocol)) { retour = u.href; origine = u.origin; } } catch { origine = ""; } }   // jamais « javascript: », « data: »… : seulement une vraie adresse de site
   else { origine = p.get("origine") || "null"; if (!/^https?:\/\//.test(origine)) origine = "null"; }   // page ouverte depuis un fichier : origine « null »
   const erreur = m => { zone.textContent = ""; zone.append(el("div", { className: "aut-carte" }, el("h1", { textContent: "Connexion impossible" }), el("p", { textContent: m }))); };
   if (!origine || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) return erreur("La demande est incomplète : l'application doit fournir son adresse de retour et sa preuve de connexion.");
@@ -34,7 +34,7 @@
   };
   try {
     const o = await demander(false);
-    if (o.code) return terminer(o.code);   // déjà autorisée : retour immédiat, sans rien afficher
+    if (o.code && origine !== "null") return terminer(o.code);   // déjà autorisée : retour immédiat. Jamais pour une page locale : n'importe quel site peut se dire « local »
     const local = origine === "null" || /^http:/.test(origine), fede = /^https:\/\/(fsggb\.github\.io|intranet\.fsggb\.workers\.dev|([\w-]+\.)?fsggb\.fr)$/.test(origine);
     // Sites de la fédération qui ne demandent que l'identité : autorisés d'office (pas d'écran à montrer à chaque outil de la maison)
     if (fede && scopes.every(s => s === "profil")) return terminer((await demander(true)).code);

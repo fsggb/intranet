@@ -35,5 +35,10 @@ cpSync(join(RACINE, "assets"), join(dest, "assets"), { recursive: true });
 writeFileSync(join(sortie, "404.html"), page(vers(autre), `Page introuvable. <a href="/intranet/">Ouvrir l’intranet</a>.`));
 mkdirSync(join(sortie, "intranet"), { recursive: true });
 writeFileSync(join(sortie, "intranet", "index.html"), page(vers(autre), `<a href="/ScoutHub/">Ouvrir l’intranet</a>`));
+// SolidCraft (tuile « SolidWorks » de la feuille Outils) : l'adresse de la feuille est /ScoutCAD/, l'application est publiée par le dépôt JavaBatchCSS/ScoutCAD.
+// Elle reste ainsi sur une autre origine : elle ne peut pas lire la session de l'intranet.
+const SOLIDCRAFT = "https://javabatchcss.github.io/ScoutCAD/";
+mkdirSync(join(sortie, "ScoutCAD"), { recursive: true });
+writeFileSync(join(sortie, "ScoutCAD", "index.html"), page(`location.replace("${SOLIDCRAFT}"+(location.search||"?lang=fr")+location.hash)`, `<a href="${SOLIDCRAFT}?lang=fr">Ouvrir SolidCraft</a>`).replace("<title>Intranet FSGGB</title>", "<title>SolidCraft</title>"));
 writeFileSync(join(sortie, ".nojekyll"), "");
 console.log(pages + " pages redirigées, " + copies + " scripts et styles copiés dans " + dest);

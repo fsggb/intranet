@@ -62,7 +62,7 @@
   // ---------- modification (administrateur, mode édition) ----------
   function dialogueEdition(it, ctx, apres) {
     const d = el("dialog", { className: "entree-dlg ex-edition" }), f = el("form", { method: "dialog" });
-    const LIB = { description: "Description", branches: "Branches", categorie: "Catégorie", titre: "Titre", auteur: "Auteur / éditeur", remarques: "Description", menu: "Thème", lien: "Lien", nom: "Nom", numero: "Numéro", fichier: "Fichier", type: "Type", video: "Vidéo (lien)", miniature: "Miniature", description: "Description", tache: "Tâche", mois: "Mois", personne: "Personne en charge", faite: "Faite" };
+    const LIB = { branches: "Branches", categorie: "Catégorie", titre: "Titre", auteur: "Auteur / éditeur", remarques: "Description", menu: "Thème", lien: "Lien", nom: "Nom", numero: "Numéro", fichier: "Fichier", type: "Type", video: "Vidéo (lien)", miniature: "Miniature", description: "Description", tache: "Tâche", mois: "Mois", personne: "Personne en charge", faite: "Faite" };
     const champs = {}; f.append(el("h2", { textContent: "Modifier « " + sansMarques(it.titre) + " »" }));
     ctx.colonnes.forEach(c => {
       const long = /^(remarques|description)$/.test(c), saisie = long ? el("textarea", { rows: 6, value: it.brut[c] || "" }) : el("input", { type: "text", value: it.brut[c] || "", maxLength: 2000 });
@@ -143,7 +143,7 @@
   // ---------- ajout d'un élément (administrateur, mode édition) ----------
   function dialogueAjout(ctx, valeursInitiales) {
     const d = el("dialog", { className: "entree-dlg ex-edition" }), f = el("form", { method: "dialog" });
-    const LIB = { description: "Description", branches: "Branches", categorie: "Catégorie (dossier)", titre: "Titre", auteur: "Auteur / éditeur", remarques: "Description", menu: "Thème (dossier)", lien: "Lien", nom: "Nom", numero: "Numéro", fichier: "Fichier", type: "Type (dossier)", video: "Vidéo (lien)", miniature: "Miniature", description: "Description", etat: "État", camp: "Camp", acces: "Accès" };
+    const LIB = { branches: "Branches", categorie: "Catégorie (dossier)", titre: "Titre", auteur: "Auteur / éditeur", remarques: "Description", menu: "Thème (dossier)", lien: "Lien", nom: "Nom", numero: "Numéro", fichier: "Fichier", type: "Type (dossier)", video: "Vidéo (lien)", miniature: "Miniature", description: "Description", etat: "État", camp: "Camp", acces: "Accès" };
     const champs = {}; f.append(el("h2", { textContent: "Ajouter un élément" }));
     ctx.colonnes.forEach(c => { champs[c] = /^(remarques|description)$/.test(c) ? el("textarea", { rows: 4 }) : el("input", { type: "text", maxLength: 2000 }); champs[c].value = (valeursInitiales && valeursInitiales[c]) || ""; f.append(el("label", { textContent: LIB[c] || c }), champs[c]); });
     const statut = el("p", { className: "status", role: "status" }), ok = el("button", { type: "submit", className: "primary", textContent: "Ajouter" }), non = el("button", { type: "button", className: "ghost", textContent: "Annuler" });

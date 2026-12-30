@@ -3,20 +3,23 @@
 (() => {
   "use strict";
   if (!window.Hub || !document.getElementById("tab-donnees")) return;
-  const { $, say } = Hub, API = window.SCOUTHUB_DONNEES_API;
-  if (!API) { for (const id of ["tb-donnees", "tb-simulation"]) { const b = document.getElementById(id); if (b) b.remove(); } return; }   // version GitHub : pas de données sensibles ni de simulation
+  const { $, say } = Hub, api = (chemin, corps) => Noyau.appeler("donnees", chemin, corps);
   const date = t => t ? new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "jamais";
-  async function api(chemin, corps) {
-    let r; try { r = await fetch(API + chemin, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, ...corps }), cache: "no-store" }); } catch { throw new Error("Serveur injoignable."); }
-    const o = await r.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
-  }
   function onglet(actif) {
     for (const n of ["comptes", "acces", "droits", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
-    if (actif === "donnees") { etat(); chargerGsi(); }
+    if (actif === "donnees") { etat(); chargerGsi(); consultations(); }
     if (actif === "simulation") adressesSimulables();
     if (actif === "textes") textes();
     if (actif === "acces") acces();
     if (actif === "droits") droits();
+  }
+  async function consultations() {
+    const z = $("dj-corps"), LIB = { lire: "Lecture", simule: "Lecture en simulation", document: "Document ouvert", export: "Copie complète", sync: "Synchronisation", refus: "Refusé", alerte: "Alerte envoyée" };
+    try {
+      const { journal } = await api("/donnees/journal"); z.textContent = "";
+      if (!journal.length) z.append(el("tr", {}, el("td", { colSpan: 5, className: "muted", textContent: "Aucune consultation." })));
+      journal.forEach(x => z.append(el("tr", {}, el("td", { textContent: date(x.ts) }), el("td", { textContent: x.email + (x.comme ? " (comme " + x.comme + ")" : "") }), el("td", { textContent: (LIB[x.action] || x.action) + (x.fois > 1 ? " × " + x.fois : "") }), el("td", { textContent: x.feuille }), el("td", { className: "right", textContent: x.n || "" }))));
+    } catch (e) { z.textContent = ""; z.append(el("tr", {}, el("td", { colSpan: 5, className: "muted", textContent: e.message }))); }
   }
   $("tb-donnees").onclick = () => onglet("donnees");
   $("tb-simulation").onclick = () => onglet("simulation");
@@ -113,7 +116,7 @@
     document.querySelectorAll(".ctx-menu").forEach(n => n.remove());
     const m = el("div", { className: "ctx-menu", role: "menu" });
     const action = (txt, fn) => { const b = el("button", { type: "button", textContent: txt }); b.setAttribute("role", "menuitem"); b.onclick = () => { m.remove(); fn(); }; m.append(b); };
-    action("Ouvrir la fiche", () => fiche(c.email)); action("Voir le site comme cette personne", async () => { await Hub.simulerComme(c.email); location.href = "index.html"; }); action("Copier l’adresse", () => { try { navigator.clipboard.writeText(c.email); } catch {} });
+    action("Ouvrir la fiche", () => fiche(c.email)); action("Voir le site comme cette personne", async () => { await Noyau.simulation.entrer(c.email); location.href = "index.html"; }); action("Copier l’adresse", () => { try { navigator.clipboard.writeText(c.email); } catch {} });
     document.body.append(m); m.style.left = Math.min(ev.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(ev.clientY, innerHeight - m.offsetHeight - 8) + "px";
     const fermer = e => { if (!m.contains(e.target) || e.type === "keydown") { m.remove(); removeEventListener("click", fermer, true); removeEventListener("keydown", fermer, true); } };
     setTimeout(() => { addEventListener("click", fermer, true); addEventListener("keydown", fermer, true); }, 0);
@@ -125,8 +128,8 @@
       const o = await Hub.call("adminCompte", { email }), c = o.compte, a = o.acces;
       const liste = items => items.length ? el("ul", { className: "ac-liste" }, ...items.map(x => el("li", { textContent: x }))) : el("p", { className: "muted", textContent: "Aucun." });
       z.textContent = "";
-      const voir = el("button", { type: "button", className: "rg-d-btn texte", textContent: "Voir le site comme cette personne", onclick: async () => { await Hub.simulerComme(c.email); location.href = "index.html"; } });
-      z.append(el("div", { className: "rg-detail-tete" }, el("button", { type: "button", className: "rg-d-btn texte", textContent: "← Liste", onclick: fermerFiche }), el("span", { className: "rg-d-espace" }), voir, el("button", { type: "button", className: "rg-d-btn", textContent: "✕", title: "Fermer", onclick: fermerFiche })));
+      const voir = el("button", { type: "button", className: "rg-d-btn texte", textContent: "Voir le site comme cette personne", onclick: async () => { await Noyau.simulation.entrer(c.email); location.href = "index.html"; } });
+      z.append(el("div", { className: "rg-detail-tete" }, el("button", { type: "button", className: "rg-d-btn texte", textContent: "← Liste", onclick: fermerFiche }), el("span", { className: "rg-d-espace" }), voir, ...(c.connu ? [el("button", { type: "button", className: "rg-d-btn texte", textContent: "Fermer ses sessions", title: "Déconnecte cette personne de tous ses appareils", onclick: async () => { if (!confirm("Déconnecter " + c.email + " de tous ses appareils ?")) return; try { const x = await Hub.call("adminDeconnecter", { email: c.email }); say($("ac-etat"), x.n ? "Sessions fermées : " + x.n + "." : "Aucune session ouverte."); } catch (e) { say($("ac-etat"), e.message, true); } } })] : []), el("button", { type: "button", className: "rg-d-btn", textContent: "✕", title: "Fermer", onclick: fermerFiche })));
       const carte = el("div", { className: "rg-carte" });
       carte.append(el("div", { className: "rg-id" }, el("span", { className: "rg-rond", textContent: (c.nom || c.email).slice(0, 2).toUpperCase() }), el("div", {}, el("h2", { textContent: c.nom || c.email }), el("p", { textContent: [Hub.ROLE_LABELS[c.role] || c.role, c.unite, c.groupe].filter(Boolean).join(" · ") }))));
       const bloc = (titre, ...contenu) => carte.append(el("section", { className: "rg-bloc" }, el("h3", { textContent: titre }), ...contenu));
@@ -147,7 +150,7 @@
   // Registre des textes modifiés : lecture, et « Rétablir » pour revenir au texte d'origine.
   async function textes() {
     try {
-      const j = await Hub.call("journal"), LIB = { texte: "Texte modifié", outil: "Outil modifié", disposition: "Réorganisation", "partage+": "Accès partagé", "partage-": "Accès retiré", cellule: "Cellule modifiée", "ligne+": "Élément ajouté" };
+      const j = await Hub.call("journal"), LIB = { texte: "Texte modifié", outil: "Outil modifié", disposition: "Réorganisation", "partage+": "Accès partagé", "partage-": "Accès retiré", cellule: "Cellule modifiée", "ligne+": "Élément ajouté", role: "Profil changé", deconnexion: "Sessions fermées" };
       const jb = $("jr-body"); jb.textContent = "";
       j.actions.forEach(x => { let d = {}; try { d = JSON.parse(x.detail); } catch {} const tr = document.createElement("tr"); [new Date(x.ts).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), x.email, LIB[x.type] || x.type, Object.entries(d).filter(([, v]) => v !== "" && v !== undefined).map(([k, v]) => k + " : " + v).join(" · ").slice(0, 160)].forEach(t => tr.append(Object.assign(document.createElement("td"), { textContent: t }))); jb.append(tr); });
     } catch { /* journal indisponible */ }
@@ -246,7 +249,7 @@
   $("sim-adresse").onkeydown = e => { if (e.key === "Enter" && pret) $("sim-go").click(); };
   $("sim-go").onclick = async () => {
     say($("sim-etat"), "Ouverture de la simulation…");
-    try { await Hub.simulerComme($("sim-adresse").value); location.href = "index.html"; }
+    try { await Noyau.simulation.entrer($("sim-adresse").value); location.href = "index.html"; }
     catch (e) { say($("sim-etat"), e.message, true); }
   };
   onglet("acces");

@@ -85,5 +85,6 @@ Demande explicite du responsable : ChatGDB prend **toujours la dernière version
   ne rien « pré-mâcher », un nouveau document doit marcher sans intervention.
 - **Fiches automatiques** : `cloudflare/src/fiches-documents.js`, toutes les 15 min, 3 au plus à la fois, 150 par jour, avec Haiku ; table `documents_fiches`, copie dans le dépôt privé `scouthub-data/fiches-documents/`.
 - **Noyau de ChatGDB** : identité, style et règles communes sont dans `noyau.json` du dépôt ChatGDB (lu par `noyauChatgdb`) ; ici, seulement ce qui est propre à l'intranet.
+- **Attente de ChatGDB** : une seule animation, `attente.js` du dépôt ChatGDB (`<gdb-attente>`), chargée par `aide.html` depuis `/ChatGDB/attente.js` ; règles dans `docs/noyau.md` de ce dépôt. Ne pas en refaire une ici.
 - **Vendeurs** : onglet « Vendeurs » du classeur (Nom, Mail) ; visibilité « Vendeurs » dans `noyau/visibilite.js`. Section Boutique : 3 entrées administrateur, 2 vendeur, 1 pour les autres.
 - **Version publiée** : changer `VERSION` + section dans `CHANGELOG.md` ; `release.yml` crée la version GitHub.

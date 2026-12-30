@@ -70,7 +70,7 @@ async function adminDroits({ env, r, json }) {
         if (k === "equipe-nationale" && atLeast(id, "equipe_nationale")) return "oui";
         if (k === "chefs" && atLeast(id, "chef_unite")) return "oui";
         if (k === "chefs-de-groupe" && atLeast(id, "chef_groupe")) return "oui";
-        if (!["public", "all", "equipe-nationale", "chefs", "chefs-de-groupe", "admin"].includes(k) && membre(id)) r = "selon";   // un groupe ou une unité précise
+        if (!["public", "all", "equipe-nationale", "chefs", "chefs-de-groupe", "admin"].includes(k) /* « vendeurs » compris : selon la personne */ && membre(id)) r = "selon";   // un groupe ou une unité précise
       }
       return r;
     };
@@ -136,7 +136,7 @@ async function adminComptes({ env, r, chemin, json }) {
   const membre = c.membre !== false;
   // Même règle que la page Outils elle-même (noyau/visibilite.js), avec le groupe et l'unité affichés pour ce compte.
   const g = await env.DB.prepare("SELECT id FROM groupes WHERE nom = ?1").bind(c.groupe).first(), un = await env.DB.prepare("SELECT id FROM unites WHERE nom = ?1 AND groupe_id = ?2").bind(c.unite, g ? g.id : "").first();
-  const visibleOutil = await regleVisible(env, { role: c.role, fsggb: membre, groupe_id: g && g.id, unite_id: un && un.id }, false);
+  const visibleOutil = await regleVisible(env, { email: c.email, role: c.role, fsggb: membre, groupe_id: g && g.id, unite_id: un && un.id }, false);
   let outils = []; try { outils = (await lireFeuille(env, "", PLAGE_OUTILS)).filter(l => l[0] && visibleOutil(l[4]) && !/^(1|oui|x|true)$/i.test(String(l[7] || "").trim())).map(l => String(l[0]).trim()); } catch {}
   const assistants = ass.filter(x => x.groupe === (c.groupe || "") && x.unite === (c.unite || "") && !(x.expire && x.expire < Date.now())).map(x => ({ mail: x.mail, nom: (x.prenom + " " + x.nom).trim() + (x.expire ? " (jusqu'au " + fr(x.expire) + ")" : "") }));
   c.adresses = c.personne ? [...parMail.values()].filter(x => x.personne === c.personne).map(x => x.email) : [c.email];

@@ -135,7 +135,7 @@ async function outilModifier({ env, r, chemin, json }) {
   if (cle.startsWith("o:")) {
       const brut = await lireFeuilleBrut(env, "", PLAGE_OUTILS), i = brut.findIndex(l => (/^o:/.test(String(l[8] || "").trim()) ? String(l[8]).trim() : "o:" + slug(l[0])) === cle);
       if (i < 0) throw new Erreur("Outil introuvable dans la feuille.", 404);
-      const l = brut[i], n = i + 2, VIS = { all: "All", public: "Public", chefs: "Chefs", "chefs-de-groupe": "Chefs de groupe", "equipe-nationale": "Equipe nationale", admin: "Admin" };
+      const l = brut[i], n = i + 2, VIS = { all: "All", public: "Public", chefs: "Chefs", "chefs-de-groupe": "Chefs de groupe", "equipe-nationale": "Equipe nationale", vendeurs: "Vendeurs", admin: "Admin" };
       const vis = VIS[slug(publique)] || l[4] || "";
       await ecrireFeuille(env, [
         { range: "Outils!A" + n + ":E" + n, values: [[nom || l[0] || "", desc, image || l[2] || "", adr || l[3] || "", vis]] },

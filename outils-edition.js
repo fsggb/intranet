@@ -122,7 +122,7 @@
     const adr = champ("oe-url", "Adresse de l’application (https://…)", { type: "url", maxLength: 1500, required: true, value: a.url || "", placeholder: "https://" });
     const img = champ("oe-img", "Image (chemin du Drive « Images/… » ou adresse https://…)", { maxLength: 300, value: imageBrute, placeholder: "Images/Menu_images/…" });
     const apercu = el("img", { alt: "", className: "oe-apercu" }); const maj = () => { const v = img[1].value.trim(); apercu.src = /^images\//i.test(v) ? "/img/" + v.split("/").map(encodeURIComponent).join("/") : /^https:\/\//i.test(v) ? v : "assets/fsggb.png"; apercu.hidden = false; }; img[1].oninput = maj; maj();
-    const pub = el("select", { id: "oe-pub" }); [["", "Ne pas changer"], ["all", "Tous les membres de la fédération"], ["chefs", "Chefs d’unité et au-dessus"], ["chefs-de-groupe", "Chefs de groupe et au-dessus"], ["equipe-nationale", "Équipe nationale et au-dessus"], ["admin", "Administrateur seulement"]].forEach(([v, t]) => pub.append(el("option", { value: v, textContent: t })));
+    const pub = el("select", { id: "oe-pub" }); [["", "Ne pas changer"], ["all", "Tous les membres de la fédération"], ["chefs", "Chefs d’unité et au-dessus"], ["chefs-de-groupe", "Chefs de groupe et au-dessus"], ["equipe-nationale", "Équipe nationale et au-dessus"], ["vendeurs", "Vendeurs de la boutique (et administrateur)"], ["admin", "Administrateur seulement"]].forEach(([v, t]) => pub.append(el("option", { value: v, textContent: t })));
     const masque = el("input", { type: "checkbox", id: "oe-masque", checked: !!a.masque });
     const defaut = el("input", { type: "checkbox", id: "oe-defaut", checked: !!a.defaut });
     const statut = el("p", { className: "status", role: "status" });

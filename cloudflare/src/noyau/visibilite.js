@@ -1,18 +1,21 @@
 // Noyau du serveur : qui voit quoi (colonne « Visibilité » de la feuille, public d'une entrée, rubriques de documentation).
 import { slug } from "./base.js";
 import { nomsPortee } from "./comptes.js";
-import { lireFeuille } from "./feuilles.js";
+import { feuilleFacultative, lireFeuille } from "./feuilles.js";
 import { ROLES, normRole } from "./roles.js";
 
 // Colonne « Visibilité » / « Visible » de la feuille : une seule règle pour tous les onglets. « Public » = tout le monde ; « All » = toute personne
-// connectée ; « Chefs », « Chefs de groupe », « Equipe nationale » = ce rôle et au-dessus ; sinon le nom d'un groupe ou d'une unité (virgule = ou).
+// connectée ; « Chefs », « Chefs de groupe », « Equipe nationale » = ce rôle et au-dessus ; « Vendeurs » = adresses de l'onglet « Vendeurs » (console de la boutique) ; sinon le nom d'un groupe ou d'une unité (virgule = ou).
+// Vendeurs de la boutique : ce n'est pas un rôle (un vendeur garde son rôle ailleurs), seulement une liste d'adresses, onglet « Vendeurs » (Nom, Mail).
+// Elle décide de ce qui s'AFFICHE dans l'intranet ; la console garde sa propre connexion et sa propre liste (boutique, GOOGLE_VENDEURS).
+export const estVendeur = async (env, email) => !!email && (await feuilleFacultative(env, "Vendeurs!A2:B200")).some(l => String(l[1] || "").trim().toLowerCase() === String(email).toLowerCase());
 export async function regleVisible(env, u, invite) {
   const role = normRole(u.role), membre = u.fsggb === undefined ? (u.membre === undefined ? true : !!u.membre) : !!u.fsggb, rang = ROLES.indexOf(role);
   if (role === "admin") return () => true;
-  const noms = await nomsPortee(env, u);
+  const [noms, vendeur] = await Promise.all([nomsPortee(env, u), membre && !invite ? estVendeur(env, u.email) : false]);
   const miens = new Set([slug(noms.groupe), slug(noms.unite)].filter(Boolean)), MIN = { "equipe-nationale": "equipe_nationale", chefs: "chef_unite", "chefs-de-groupe": "chef_groupe" };
   return v => String(v || "").split(/[,;]/).map(x => slug(x.trim())).filter(Boolean)   // case vide : jamais montré par défaut
-    .some(k => k === "public" ? true : invite || k === "admin" ? false : k === "all" ? true : MIN[k] ? membre && rang >= ROLES.indexOf(MIN[k]) : miens.has(k));
+    .some(k => k === "public" ? true : invite || k === "admin" ? false : k === "all" ? true : k === "vendeurs" ? vendeur : MIN[k] ? membre && rang >= ROLES.indexOf(MIN[k]) : miens.has(k));
 }
 export const SECTIONS = ["outils", "documentation"];   // sections où l'administrateur peut ajouter une entrée
 // Public d'une entrée : liste de jetons « all », « chef_unite » (ce rôle ET au-dessus), « chef_groupe », « equipe_nationale »,

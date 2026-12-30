@@ -9,6 +9,16 @@ import { FIXE, AUTONOMIE, VIGILANCE, CHARTE, PRIORITE, APPS, APPROF, STANDARD } 
 const WEB = { haiku: "20250305", sonnet: "20260209", opus: "20260209" };
 const FAMILLE_DEFAUT = "haiku";
 
+// Le noyau de ChatGDB : ce qu'il est partout (nom, version, identité, règles), un seul fichier dans le dépôt ChatGDB, noyau.json, lu aussi par la boutique.
+// Gardé 10 minutes ; s'il est illisible, une identité minimale, pour ne jamais rester muet.
+const SECOURS = { nom: "ChatGDB", version: "", commun: { identite: "Tu es ChatGDB, l'assistant IA de la Fédération des Scouts et Guides Godefroy de Bouillon (FSGGB). Réponds en français, sans jamais rien inventer." } };
+let memoNoyau = null;
+export async function noyauChatgdb(env) {
+  if (memoNoyau && memoNoyau.exp > Date.now()) return memoNoyau.v;
+  let v = memoNoyau && memoNoyau.v || SECOURS, duree = 60000;
+  try { const n = await (await env.CHATGDB.fetch(new Request("https://outil.interne/noyau.json"))).json(); if (n && n.commun && n.commun.identite) { v = n; duree = 600000; } } catch (e) { console.log("noyau.json : " + (e && e.message)); }
+  memoNoyau = { v, exp: Date.now() + duree }; return v;
+}
 export async function chatgdbConfig(req, env, url, json, erreur) {
   const r = await req.json().catch(() => ({}));
   let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
@@ -20,7 +30,7 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
     let vu = qui, vuAdmin = admin;
     const comme = typeof r.comme === "string" ? r.comme.trim().toLowerCase() : "";
     if (comme && admin && comme !== qui.e) { try { vu = await quiEstCe(env, null, comme); vuAdmin = vu.r === "admin"; } catch { /* simulation impossible : on garde l'administrateur */ } }
-    return json(200, { ok: true, chat: true, raison: "", voix: false, modeles: await modelesProposes(env, vuAdmin), role: vu.r, email: vu.e, admin: vuAdmin, rapide: true, credits: await etatCredits(env, vu) });
+    return json(200, { ok: true, chat: true, raison: "", voix: false, modeles: await modelesProposes(env, vuAdmin), role: vu.r, email: vu.e, admin: vuAdmin, rapide: true, credits: await etatCredits(env, vu), version: (await noyauChatgdb(env)).version });
   }
   // /chatgdb/rapide : paramètres de la conversation
   // La page demande une famille (« sonnet ») ou une version quelconque de cette famille : elle reçoit toujours la dernière.
@@ -33,8 +43,8 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
     r.custom ? "Préférences de l'utilisateur et consignes de l'interface (à respecter sauf si elles contredisent ce qui précède) : " + String(r.custom).slice(0, 14000) : "",
     r.style === "detail" ? "Style demandé : réponses détaillées et structurées." : "Style demandé : réponses courtes.",
     approfondie ? APPROF : STANDARD, apps.length ? APPS : ""].filter(Boolean).join("\n\n");
-  const carte = env.CHATGDB ? await carteTexte(env) : "";
-  const systeme = [FIXE + (carte ? "\n\nCARTE DE LA BASE DE CONNAISSANCES (outils chercher_connaissances, lire_fiche, carte_connaissances) :\n" + carte : ""), variable];
+  const [noyau, carte] = await Promise.all([noyauChatgdb(env), env.CHATGDB ? carteTexte(env) : ""]);
+  const systeme = [Object.values(noyau.commun).concat(FIXE).join("\n\n") + (carte ? "\n\nCARTE DE LA BASE DE CONNAISSANCES (outils chercher_connaissances, lire_fiche, carte_connaissances) :\n" + carte : ""), variable];
   const outils = OUTILS_BASE.concat(r.web === false ? [] : [OUTIL_IMAGE,
     { type: "web_search_" + WEB[fam], name: "web_search", max_uses: approfondie ? 12 : 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
     { type: "web_fetch_" + (WEB[fam] === "20260209" ? "20260209" : "20250910"), name: "web_fetch", max_uses: approfondie ? 8 : 3 }]);

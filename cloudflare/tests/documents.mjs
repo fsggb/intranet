@@ -35,4 +35,8 @@ ok("fiche d'un document limité : cachée au chef d'unité", /introuvable/.test(
 modif = "2"; A.db.exec("UPDATE documents_etat SET vu = 0"); await indexer(env, 10); ok("document modifié : fiche refaite", claude.length === 6);
 const j = await signerDocument(env, "i:abc"); ok("laissez-passer valable", await verifierDocument(env, j) === "i:abc"); ok("laissez-passer modifié refusé", await verifierDocument(env, j.slice(0, -2) + "AA") === ""); const vrai = Date.now; Date.now = () => vrai() + 3 * 3600e3; ok("laissez-passer périmé refusé", await verifierDocument(env, j) === ""); Date.now = vrai;
 G.Documentation.splice(1, 1); (await import(S + "noyau/feuilles.js")).memoFeuilles.clear(); await indexer(env, 0); ok("document retiré : oublié", A.db.prepare("SELECT count(*) n FROM documents_fts").get().n === 2);
+// Rubrique Boutique : 3 entrées pour l'administrateur, 2 pour un vendeur, 1 pour les autres membres
+G.Vendeurs = [["Boutique", "Test-Membre@fsggb.fr"]]; (await import(S + "noyau/feuilles.js")).memoFeuilles.clear(); const { regleVisible } = await import(S + "noyau/visibilite.js");
+const boutique = async (u, invite) => { const v = await regleVisible(env, u, invite); return ["All", "Vendeurs", "Admin"].filter(v).length; };
+ok("boutique : administrateur 3, vendeur 2, chef 1, visiteur 0", String(await Promise.all([boutique({ email: "test-admin@fsggb.fr", role: "admin", fsggb: 1 }), boutique({ email: M, role: "adherent", fsggb: 1 }), boutique({ email: C, role: "chef_unite", fsggb: 1 }), boutique({ email: "", role: "adherent", fsggb: 0 }, true)])) === "3,2,1,0");
 console.log(n + " contrôles réussis");

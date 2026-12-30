@@ -1,0 +1,39 @@
+name: Version publiée
+
+# Dès que main reçoit un nouveau numéro de version (VERSION), l'étiquette et la version GitHub sont créées toutes seules,
+# avec les notes de la section correspondante de CHANGELOG.md. Même principe que ScoutMap.
+on:
+  push:
+    branches: [main]
+    paths: ['VERSION', 'CHANGELOG.md', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Créer la version si elle n'existe pas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Créer l'étiquette et la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(cat VERSION)
+          case "$v" in ''|*[!0-9.]*) echo "Numéro de version illisible : $v"; exit 1;; esac
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "v$v existe déjà : rien à faire."; exit 0; fi
+          awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "Section « ## $v » absente de CHANGELOG.md"; exit 1; }
+          node scripts/verifier-syntaxe.mjs && node scripts/verifier-routes.mjs && node cloudflare/tests/verifier.mjs
+          gh release create "v$v" --target "$GITHUB_SHA" --title "Intranet FSGGB $v" --notes-file notes.md --latest

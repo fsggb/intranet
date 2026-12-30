@@ -78,3 +78,12 @@ Demande explicite du responsable : ChatGDB prend **toujours la dernière version
 - Contrôle : `node cloudflare/tests/modeles.mjs` (compris dans `verifier.mjs`). Haiku par défaut et Opus réservé à l'administrateur : choix de coût, ne pas changer sans demander.
 - `backend/Code.gs` cite encore des modèles : serveur abandonné, ne pas s'en inspirer.
 - La branche `claude/scout-hub-improvements-kzl2du` contient en plus `/avions` (abandonné) : ne pas la fusionner telle quelle ; partir de `main`.
+
+## Documents, vendeurs, versions (30/12/2026) : à ne pas défaire
+- **Documents lus dans la page** : lecteur intégré (`lecteur.js`, adresse `/document/<jeton>`), sans dépendre du lecteur PDF du navigateur. Ne pas remettre de cadre vers Drive.
+- **ChatGDB lit les documents lui-même** : `cloudflare/src/documents.js` (texte, droits de la personne), extraction dans la page (`extraction.js` du dépôt ChatGDB). Demande explicite du responsable :
+  ne rien « pré-mâcher », un nouveau document doit marcher sans intervention.
+- **Fiches automatiques** : `cloudflare/src/fiches-documents.js`, toutes les 15 min, 3 au plus à la fois, 150 par jour, avec Haiku ; table `documents_fiches`, copie dans le dépôt privé `scouthub-data/fiches-documents/`.
+- **Noyau de ChatGDB** : identité, style et règles communes sont dans `noyau.json` du dépôt ChatGDB (lu par `noyauChatgdb`) ; ici, seulement ce qui est propre à l'intranet.
+- **Vendeurs** : onglet « Vendeurs » du classeur (Nom, Mail) ; visibilité « Vendeurs » dans `noyau/visibilite.js`. Section Boutique : 3 entrées administrateur, 2 vendeur, 1 pour les autres.
+- **Version publiée** : changer `VERSION` + section dans `CHANGELOG.md` ; `release.yml` crée la version GitHub.

@@ -1,6 +1,10 @@
 # Versions de l'intranet FSGGB
 Publier une version : changer `VERSION`, ajouter ici la section correspondante, envoyer sur `main`.
 
+## 1.1.0 (31/12/2026)
+- Thème sombre, le même que dans ChatGDB, ScoutMap et SoLeadWorks : Clair, Sombre ou Automatique dans le menu du compte.
+- Charte graphique commune : `docs/charte-graphique.md`, couleurs dans `charte/couleurs.json`.
+
 ## 1.0.0 (30/12/2026)
 Première version publiée.
 - Documents et revues lus dans un lecteur intégré à la page, sans dépendre du lecteur PDF du navigateur.

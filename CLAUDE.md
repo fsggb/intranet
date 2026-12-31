@@ -79,6 +79,10 @@ Demande explicite du responsable : ChatGDB prend **toujours la dernière version
 - `backend/Code.gs` cite encore des modèles : serveur abandonné, ne pas s'en inspirer.
 - La branche `claude/scout-hub-improvements-kzl2du` contient en plus `/avions` (abandonné) : ne pas la fusionner telle quelle ; partir de `main`.
 
+## Charte graphique (31/12/2026)
+- `docs/charte-graphique.md`. Couleurs : seulement dans `charte/couleurs.json`. Après une couleur ajoutée dans une feuille de style : `sh scripts/charte.sh`. `couleurs.css` ne se modifie pas à la main.
+- Un seul thème sombre pour toutes les applications (celui du Carnet de chants), choisi par `theme.js`. Le thème clair reste celui par défaut.
+
 ## Documents, vendeurs, versions (30/12/2026) : à ne pas défaire
 - **Documents lus dans la page** : lecteur intégré (`lecteur.js`, adresse `/document/<jeton>`), sans dépendre du lecteur PDF du navigateur. Ne pas remettre de cadre vers Drive.
 - **ChatGDB lit les documents lui-même** : `cloudflare/src/documents.js` (texte, droits de la personne), extraction dans la page (`extraction.js` du dépôt ChatGDB). Demande explicite du responsable :

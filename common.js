@@ -324,6 +324,11 @@ else (() => {
       p.append(el("div", { className: "pop-tete" }, grand, el("div", {}, el("strong", { textContent: user.name || user.email.split("@")[0] }), el("small", { textContent: user.email }), el("small", { className: "pop-role", textContent: Hub.ROLE_LABELS[Hub.normRole(user.role)] || "" }))));
       const lien = (txt, href, icone) => { const a = el("a", { className: "pop-item", href }); a.setAttribute("role", "menuitem"); a.innerHTML = icone; a.append(el("span", { textContent: txt })); return a; };
       const bouton = (txt, fn, icone, cls) => { const b = el("button", { type: "button", className: "pop-item " + (cls || "") }); b.setAttribute("role", "menuitem"); b.innerHTML = icone; b.append(el("span", { textContent: txt })); b.onclick = () => { Hub._fermerPop(); fn(); }; return b; };
+      // Thème commun à toutes les applications (theme.js) : trois choix côte à côte, le menu reste ouvert pour voir le résultat
+      const themes = el("div", { className: "pop-theme" }); themes.setAttribute("role", "group"); themes.setAttribute("aria-label", "Thème");
+      const marquer = () => themes.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.t === FSGGB_THEME.choix())));
+      for (const [t, nom] of [["light", "Clair"], ["dark", "Sombre"], ["auto", "Automatique"]]) { const b = el("button", { type: "button", textContent: nom }); b.dataset.t = t; b.onclick = () => { FSGGB_THEME.mettre(t); marquer(); }; themes.append(b); }
+      if (window.FSGGB_THEME) { marquer(); p.append(themes); }
       p.append(lien("Mon compte et réglages", "compte.html", Hub.ICONS.compte),
         bouton("Changer de compte", () => Hub.logout(true), '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>', ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
     },

@@ -1,0 +1,19 @@
+{
+  "note": "Couleurs communes de toutes les applications de la fédération. Une seule source : ce fichier. Thème sombre : celui du Carnet de chants.",
+  "clair": {
+    "navy": "#000761", "navy-2": "#1a2080", "navy-3": "#eef0fb", "accent": "#000761", "accent-2": "#1a2080",
+    "gold": "#c6a24e", "gold-d": "#7a5f1e", "gold-l": "#f7f0dc",
+    "bg": "#f3f4f9", "panel": "#ffffff", "ink": "#12142b", "muted": "#5d6178", "line": "#e2e4ee", "line-2": "#cfd3e2",
+    "ok": "#1a7f37", "ok-l": "#e8f6ec", "warn": "#b45309", "warn-l": "#fff4e0", "danger": "#c0262d", "danger-l": "#fdecec"
+  },
+  "sombre": {
+    "navy": "#2f5fae", "navy-2": "#3b72cc", "navy-3": "#313744", "accent": "#8ab8ff", "accent-2": "#a9ccff",
+    "gold": "#c6a24e", "gold-d": "#e0c27a", "gold-l": "#3a3426",
+    "bg": "#1b1e24", "panel": "#262a33", "ink": "#e6e8ec", "muted": "#9aa1ad", "line": "#3a3f4b", "line-2": "#4a505e",
+    "ok": "#6fcf97", "ok-l": "#22382c", "warn": "#f0b35a", "warn-l": "#3a3020", "danger": "#ff8f8a", "danger-l": "#402a2d",
+    "barre": "#14171d"
+  },
+  "alias": {
+    "navy-soft": "navy-2", "text-secondary": "muted", "gold-dark": "gold-d", "gold-text": "gold-d", "gold-deep": "gold-d", "text": "ink", "tx": "ink", "pn": "panel", "mu": "muted", "mute": "muted", "bd": "line", "bd2": "line-2"
+  }
+}

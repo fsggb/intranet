@@ -9,7 +9,7 @@
     Word: { nom: "Word", pont: "wordcraft", ext: "docx docm dotx doc odt rtf wordcraft" }, Excel: { nom: "Excel", pont: "gridcraft", ext: "xlsx xlsm xltx xls ods csv gridcraft" },
     PowerPoint: { nom: "PowerPoint", pont: "deckcraft", ext: "deckcraft pptx potx ppsx odp" }, PDF: { nom: "Acrobat", pont: "pdfcraft", ext: "pdf" }, ScoutDraft: { nom: "AutoCAD", pont: "cadcraft", ext: "dwg dxf cadcraft" },
     Photoshop: { nom: "Photoshop", ext: "psd psb photocraft" }, Illustrator: { nom: "Illustrator", ext: "vectorcraft ai svg eps" }, InDesign: { nom: "InDesign", ext: "designcraft idml indd" }, Figma: { nom: "Figma", ext: "figcraft fig" },
-    Premiere: { nom: "Premiere", ext: "fcproj filmcraft" }, Lightroom: { nom: "Lightroom", ext: "lightcraft" }, AfterEffects: { nom: "After Effects", ext: "effectcraft ecproj aep" }, ProTools: { nom: "Pro Tools", ext: "soundcraft scproj" }, SubstancePainter: { nom: "Substance", ext: "texturecraft tcproj spp" }
+    Premiere: { nom: "Premiere", ext: "fcproj filmcraft" }, Lightroom: { nom: "Lightroom", pont: "lightcraft", photos: true, ext: "jpg jpeg png webp tif tiff avif jxl dng" }, AfterEffects: { nom: "After Effects", ext: "effectcraft ecproj aep" }, ProTools: { nom: "Pro Tools", ext: "soundcraft scproj" }, SubstancePainter: { nom: "Substance", ext: "tcraft texturecraft tcproj spp" }
   };
   // Dossier d'une application d'après n'importe lequel de ses noms (« wordcraft », « photoshop », « Word »)
   const plat = t => String(t || "").toLowerCase().replace(/[^a-z]/g, "");

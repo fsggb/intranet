@@ -28,8 +28,11 @@
     if (e.source !== cadre.contentWindow || e.origin !== location.origin || !A.pont || !e.data || typeof e.data.type !== "string") return;
     const quoi = e.data.type.startsWith(A.pont + ":") && e.data.type.slice(A.pont.length + 1);
     if (quoi === "ready") pret = true;
-    if (quoi === "save" && e.data.bytes) garder(String(e.data.name || "Document"), copie(e.data.bytes));
-    if (quoi === "dirty") {
+    if (quoi === "save" && e.data.bytes) {
+      const nom = String(e.data.name || "Document"), octets = copie(e.data.bytes);
+      if (A.photos && !Fichiers.deTravail(app, nom)) Fichiers.telecharger(nom, octets); else garder(nom, octets);   // la sauvegarde de toute la photothèque (zip) reste un téléchargement
+    }
+    if (quoi === "dirty" && !A.photos) {   // Lightroom garde sa photothèque dans le navigateur et se dit « modifié » même sans rien à enregistrer : seules ses photos exportées viennent ici
       sale = !!e.data.dirty; clearTimeout(minuteur);
       if (sale) { if (dernier) dire("Modifié"); minuteur = setTimeout(automatique, 10000); }
     }
@@ -61,18 +64,25 @@
     volet.hidden = true; dire("Ouverture…");
     try {
       const [x, ok] = await Promise.all([Fichiers.lire(f.id), demarree()]); if (!ok) throw new Error("L’application n’a pas démarré : actualisez la page.");
-      ouverts.set(x.nom, x); await Fichiers.remettre(cadre, app, x.nom, x.octets);
+      if (!A.photos) ouverts.set(x.nom, x);   /* une photo retouchée ne remplace jamais l’original : elle est gardée à côté */ await Fichiers.remettre(cadre, app, x.nom, x.octets);
       await attendre(600); sale = false; titre(x); dire(""); cadre.focus();
     } catch (e) { dire(e.message, true); }
   }
   // ---------- barre ----------
-  const lister = () => { const vus = Fichiers.afficher($("ap-liste"), { app, ouvrir, vide: "Aucun fichier " + A.nom + " pour l’instant. Enregistrez (Ctrl+S) : il arrivera ici.", change: f => { for (const [n, o] of ouverts) if (o.id === f.id) { if (f.supprime) ouverts.delete(n); else ouverts.set(n, f); } if (dernier && dernier.id === f.id) titre(f.supprime ? null : f); } }); return vus; };
+  const lister = () => { const vus = Fichiers.afficher($("ap-liste"), { app, ouvrir, vide: "Aucun fichier " + A.nom + " pour l’instant. " + (ENREGISTRER[app] ? "Cliquez sur « Enregistrer »" : "Enregistrez (Ctrl+S)") + " : il arrivera ici.", change: f => { for (const [n, o] of ouverts) if (o.id === f.id) { if (f.supprime) ouverts.delete(n); else ouverts.set(n, f); } if (dernier && dernier.id === f.id) titre(f.supprime ? null : f); } }); return vus; };
   $("ap-mes").onclick = () => { volet.hidden = !volet.hidden; $("ap-mes").setAttribute("aria-expanded", String(!volet.hidden)); if (!volet.hidden) lister(); };
   $("ap-fermer").onclick = () => { volet.hidden = true; cadre.focus(); };
   addEventListener("keydown", e => { if (e.key === "Escape" && !volet.hidden) volet.hidden = true; });
   $("ap-telecharger").onclick = async () => { try { const x = await Fichiers.lire(dernier.id); Fichiers.telecharger(x.nom, x.octets); } catch (e) { dire(e.message, true); } };
-  // After Effects : son Ctrl+S demande un emplacement sur le disque ; ce bouton enregistre directement ici.
-  if (app === "AfterEffects") { $("ap-enregistrer").hidden = false; $("ap-enregistrer").onclick = async () => { try { const x = Fichiers.commandes(cadre); if (!x) throw new Error("L’application démarre encore."); await x.execute("file.saveAs", { path: "/" + (dernier ? dernier.nom : "Projet.ecproj") }); } catch (e) { dire(e.message || String(e), true); } }; }
+  // Leur propre enregistrement demande un emplacement sur le disque, qui n'existe pas ici : ce bouton enregistre directement dans « Mes fichiers ».
+  const ENREGISTRER = {
+    AfterEffects: async () => { const x = Fichiers.commandes(cadre); if (!x) throw new Error("L’application démarre encore."); await x.execute("file.saveAs", { path: "/" + (dernier ? dernier.nom : "Projet.ecproj") }); },
+    Lightroom: async () => {   // la ou les photos choisies, avec leurs retouches ; le « dossier » reste ensuite rempli dans sa fenêtre Export
+      const x = cadre.contentWindow.lightcraft; if (!pret || !x) throw new Error("L’application démarre encore."); dire("Enregistrement…"); await attendre(80);   // le temps d'afficher ce message : l'application se fige pendant le calcul
+      try { await x.command("app.export", JSON.stringify({ dir: "Mes fichiers" })); } catch (e) { throw /no photo/i.test(e.message || e) ? new Error("Choisissez d’abord une photo.") : e; }
+    }
+  };
+  if (ENREGISTRER[app]) { $("ap-enregistrer").hidden = false; $("ap-enregistrer").onclick = () => ENREGISTRER[app]().catch(e => dire(e.message || String(e), true)); }
   brancher(); cadre.src = adresseApp.href;
   if (p.get("f")) ouvrir({ id: p.get("f") });
   else Fichiers.liste().then(o => { if (o.fichiers.some(f => f.appli === app)) { volet.hidden = false; $("ap-mes").setAttribute("aria-expanded", "true"); lister(); } }).catch(() => {});

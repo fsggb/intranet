@@ -3,10 +3,12 @@ Chaque personne connectée a un espace à elle sur le serveur : ce qu'elle enreg
 
 ## Pour la personne
 - Menu de gauche > « Mes fichiers » : ouvrir, télécharger, renommer, supprimer. Le même bouton existe en haut de chaque application.
-- Dans une application, Ctrl+S range le fichier dans « Mes fichiers » au lieu de le télécharger. After Effects : bouton « Enregistrer » de la barre du haut.
+- Dans une application, Ctrl+S range le fichier dans « Mes fichiers » au lieu de le télécharger. After Effects et Lightroom : bouton « Enregistrer » de la barre du haut.
 - Un export (image, vidéo, son) reste un téléchargement. Sans réseau, le fichier est téléchargé : rien n'est perdu.
 - Limites : 20 Mo par fichier, 100 Mo et 500 fichiers par personne.
-- Lightroom range des photos et n'a pas de document à enregistrer. Substance demande d'abord un modèle 3D.
+- Lightroom : « Enregistrer » garde la photo choisie, retouches comprises (JPEG, taille réelle). L'original ouvert depuis « Mes fichiers » n'est jamais remplacé. Sa photothèque et ses réglages, eux, restent dans le navigateur de l'appareil.
+- Sa fenêtre Export exige un dossier : le premier « Enregistrer » le remplit (« Mes fichiers »). Avant cela, « Export » ne fait rien.
+- Substance demande d'abord un modèle 3D ; ses projets sont en `.tcraft`.
 
 ## Pour qui programme
 - Serveur : `cloudflare/src/fichiers.js`. Un Durable Object `Fichiers` par personne (liaison `FICHIERS`), nommé par l'e-mail de la SESSION, jamais par une valeur envoyée par la page. Tests : `cloudflare/tests/fichiers.mjs`.

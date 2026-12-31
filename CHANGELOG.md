@@ -1,6 +1,10 @@
 # Versions de l'intranet FSGGB
 Publier une version : changer `VERSION`, ajouter ici la section correspondante, envoyer sur `main`.
 
+## 1.2.3 (31/12/2026)
+- Lightroom : nouveau bouton « Enregistrer » ; la photo retouchée va dans « Mes fichiers » et se rouvre ensuite. L'original n'est jamais remplacé.
+- Substance Painter : ses projets (.tcraft) sont reconnus dans « Mes fichiers ».
+
 ## 1.2.2 (31/12/2026)
 - Sécurité : ce qu'un chef saisit en partageant son accès reste du texte dans le classeur, il ne peut plus y devenir une formule.
 - Sécurité : la liste des accès partagés n'est envoyée qu'aux personnes qui peuvent partager le leur.

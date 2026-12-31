@@ -1,10 +1,11 @@
 // Assemble le dossier « build » : pour chaque ligne « release » de apps.txt, la dernière version publiée du dépôt (archive « <nom>-web-*.zip »),
 // décompressée telle quelle dans build/<dossier>/. Équivalent de l'étape « Assembler le site » de l'ancien workflow GitHub Pages.
 // Variable facultative GITHUB_TOKEN : évite la limite de requêtes anonymes de l'API GitHub.
-import { readFileSync, mkdirSync, rmSync, readdirSync, statSync, existsSync, writeFileSync, cpSync, openSync, readSync, closeSync } from "node:fs";
+import { readFileSync, mkdirSync, rmSync, readdirSync, statSync, existsSync, writeFileSync, cpSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { brotliCompressSync, constants as Z } from "node:zlib";
 import { ecrireListe } from "../../scripts/liste-fichiers.mjs";
 
 const ICI = new URL(".", import.meta.url).pathname, BUILD = join(ICI, "build");
@@ -41,19 +42,18 @@ for (const [, dossier, depot, arg] of apps) {
     versions[dossier] = rel.tag_name; console.log(dossier, rel.tag_name);
   } catch (e) { echecs++; console.error("::warning:: " + dossier + " : " + e.message); }
 }
-// Cloudflare refuse les fichiers de plus de 25 Mio : on les découpe en morceaux de 20 Mio (nom.__p0, nom.__p1, …) que index.js
-// réassemble à la volée. Le fichier reconstitué est identique à l'original (aucune modification de l'application).
+// Cloudflare refuse les fichiers de plus de 25 Mio (moteur de Word : 133 Mo). On les compresse ici une fois pour toutes (brotli, 4 fois plus petit),
+// puis on les découpe en morceaux de 20 Mio (nom.__p0, nom.__p1, …) que index.js remet bout à bout. Décompressé par le navigateur, le fichier est identique à l'original.
+// _parts.json : { "Word/x.wasm": { n: nombre de morceaux, taille: octets compressés } }. La taille annoncée permet au navigateur de refuser un fichier coupé en route.
 const MORCEAU = 20 * 1024 * 1024, parts = {};
 (function parcourir(rel) {
   for (const nom of readdirSync(join(BUILD, rel))) {
     const r = rel ? rel + "/" + nom : nom, chemin = join(BUILD, r), st = statSync(chemin);
     if (st.isDirectory()) { parcourir(r); continue; }
     if (st.size <= 24 * 1024 * 1024) continue;
-    const fd = openSync(chemin, "r"); let n = 0;
-    for (let off = 0; off < st.size; off += MORCEAU, n++) {
-      const buf = Buffer.alloc(Math.min(MORCEAU, st.size - off)); readSync(fd, buf, 0, buf.length, off); writeFileSync(chemin + ".__p" + n, buf);
-    }
-    closeSync(fd); rmSync(chemin); parts[r] = n; console.log("découpé : " + r + " (" + (st.size / 1048576 | 0) + " Mio en " + n + " morceaux)");
+    const br = brotliCompressSync(readFileSync(chemin), { params: { [Z.BROTLI_PARAM_QUALITY]: 5, [Z.BROTLI_PARAM_LGWIN]: 22, [Z.BROTLI_PARAM_SIZE_HINT]: st.size } });
+    let n = 0; for (let off = 0; off < br.length; off += MORCEAU, n++) writeFileSync(chemin + ".__p" + n, br.subarray(off, off + MORCEAU));
+    rmSync(chemin); parts[r] = { n, taille: br.length }; console.log("compressé : " + r + " (" + (st.size / 1048576 | 0) + " Mio -> " + (br.length / 1048576 | 0) + " Mio, " + n + " morceau(x))");
   }
 })("");
 writeFileSync(join(BUILD, "_parts.json"), JSON.stringify(parts));

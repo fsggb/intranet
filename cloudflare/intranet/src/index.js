@@ -276,6 +276,7 @@ async function servir(req, env, ctx) {
     if (!s && !ouvertATous) {
       if (lecture && /text\/html|\*\/\*/.test(req.headers.get("accept") || "*/*") && !/\.(js|css|png|jpe?g|svg|json|webmanifest)$/.test(p))
         return new Response(null, { status: 302, headers: { location: "/index.html?next=" + encodeURIComponent((p + url.search).replace(/^\//, "")), "cache-control": "no-store", "set-cookie": cookie(env, "", 0) } });
+      if (lecture && p === "/ChatGDB/panneau.js") return new Response("// volet de ChatGDB : après connexion\n", { headers: { "content-type": MIME[".js"], "cache-control": "private, no-store", ...SECURITE } });   // page de connexion : pas d'erreur inutile
       return erreur(401, "Connexion requise.");
     }
 

@@ -4,7 +4,7 @@ import { quiEstCe } from "./noyau/comptes.js";
 import { signaler } from "./messagerie.js";
 import { OUTILS_DOCUMENTS, estOutilDocument, outilDocument } from "./documents.js";
 
-export const OUTIL_IMAGE = { name: "voir_image", description: "Télécharge une image à partir de son adresse directe (https) pour que tu la VOIES réellement (photo, schéma, carte, capture…). À utiliser sur les adresses d'images trouvées dans les résultats de recherche ou données par l'utilisateur. Formats : JPEG, PNG, GIF, WebP, 4 Mo au plus.", input_schema: { type: "object", properties: { url: { type: "string", description: "Adresse directe de l'image, en https." } }, required: ["url"] } };
+export const OUTIL_IMAGE = { name: "voir_image", description: "Télécharge une image à partir de son adresse directe (https) pour que tu la VOIES réellement (photo, schéma, carte, capture…). À utiliser sur les adresses d'images trouvées dans les résultats de recherche ou données par l'utilisateur, et librement sur Wikimedia et la NASA (fichier de Commons dont tu connais le nom : https://commons.wikimedia.org/wiki/Special:FilePath/Nom_du_fichier.jpg?width=1280). Formats : JPEG, PNG, GIF, WebP, 4 Mo au plus.", input_schema: { type: "object", properties: { url: { type: "string", description: "Adresse directe de l'image, en https." } }, required: ["url"] } };
 // Le seul moyen de prévenir l'équipe : n'annonce rien d'autre comme « transmis »
 export const OUTIL_SIGNALER = { name: "signaler_probleme", description: "Transmet un problème au service informatique de la fédération (l'administrateur) : panne, fonction manquante, erreur d'un outil de l'intranet ou de toi-même. Il arrive dans l'Aide et par e-mail. À utiliser quand la personne demande de signaler quelque chose, ou, avec son accord, quand un défaut l'empêche d'avancer. Une fois par problème. Ne dis « c'est signalé » que si cet outil l'a confirmé.", input_schema: { type: "object", properties: { titre: { type: "string", description: "Le problème en quelques mots." }, description: { type: "string", description: "Ce que la personne voulait faire, ce qui se passe, ce que tu as constaté, la cause si elle est connue. Pas de donnée personnelle ou sensible." } }, required: ["titre", "description"] } };
 export const OUTILS_BASE = [
@@ -36,12 +36,14 @@ export async function outilConnaissances(env, nom, e, email) {
   const src = (f.sources || []).map(x => "- " + (x.titre || "") + (x.pages ? " (p. " + x.pages + ")" : "") + (x.drive ? " https://drive.google.com/file/d/" + x.drive + "/view" : x.url ? " " + x.url : "")).join("\n");
   return "# " + f.titre + " [" + f.theme + "]\n" + (f.resume ? f.resume + "\n\n" : "") + f.contenu.slice(0, 40000) + (src ? "\n\nSources :\n" + src : "") + ((f.liens || []).length ? "\nFiches liées : " + f.liens.join(", ") : "");
 }
-// Image distante : seulement une adresse https vue dans la conversation (résultat de recherche, message), jamais une adresse inventée ou interne.
+// Grandes bibliothèques publiques d'images : toute adresse y est permise (même liste d'esprit que images-web.js du dépôt ChatGDB)
+const SITES_IMAGES = /(^|\.)(wikimedia\.org|wikipedia\.org|nasa\.gov|esa\.int|esahubble\.org|eso\.org|noaa\.gov|usgs\.gov|bnf\.fr)$/i;
+// Image distante, ailleurs : seulement une adresse https vue dans la conversation (résultat de recherche, message), jamais une adresse inventée ou interne.
 async function imageDistante(url, permis) {
   url = String(url || "").slice(0, 2000);
   if (!/^https:\/\/[^\s]+$/.test(url)) return "Adresse invalide (https obligatoire).";
   const h = new URL(url).hostname; if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h) || !h.includes(".") || /\.(internal|local)$/.test(h)) return "Adresse refusée.";
-  if (!permis.has(url)) return "Refusé : cette adresse n'a pas été vue dans la conversation. N'utilise que des adresses d'images issues des résultats de recherche ou données par la personne.";
+  if (!permis.has(url) && !SITES_IMAGES.test(h)) return "Refusé : cette adresse n'a pas été vue dans la conversation. N'utilise que des adresses d'images issues des résultats de recherche ou données par la personne.";
   const r = await fetch(url, { redirect: "follow", headers: { "user-agent": "ChatGDB/1.0" } });
   const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(new URL(r.url || url).hostname) || !r.ok || !/^image\/(jpeg|png|gif|webp)$/.test(type)) return "Ce n'est pas une image lisible (JPEG, PNG, GIF ou WebP).";

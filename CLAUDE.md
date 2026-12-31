@@ -94,3 +94,10 @@ Demande explicite du responsable : ChatGDB prend **toujours la dernière version
 - **Photos d'internet dans les artefacts** : `images-web.js` du dépôt ChatGDB. Ne pas remettre `https:` dans la politique de sécurité du cadre : une page pourrait faire sortir des informations.
 - **Vendeurs** : onglet « Vendeurs » du classeur (Nom, Mail) ; visibilité « Vendeurs » dans `noyau/visibilite.js`. Section Boutique : 3 entrées administrateur, 2 vendeur, 1 pour les autres.
 - **Version publiée** : changer `VERSION` + section dans `CHANGELOG.md` ; `release.yml` crée la version GitHub.
+
+## Crédits de ChatGDB et cartes IGN exportées (31/12/2026) : à ne pas défaire
+- **Crédits : une tâche commencée va toujours au bout** (demande explicite du responsable). Le contrôle se fait au début du message (`/chatgdb/rapide`), pas à chaque appel de `/chat` ;
+  seul un coupe-circuit reste (dépassement d'une fenêtre entière). Le dépassement est retiré des 5 heures suivantes (`etatCredits`). Fenêtre : 100 crédits (`CREDITS_FENETRE`).
+- ChatGDB reçoit son solde à chaque message (`CREDITS` dans `chatgdb-prompt.js`) dans la partie variable, jamais dans la partie gardée en cache.
+- **Cartes IGN hors de nos sites** : `cloudflare/src/cartes.js`. Une page exportée par ScoutMap porte un jeton signé (`POST /ign/jeton`, un an, limité à la zone du travail, 4° au plus) ;
+  la tuile est servie si l'origine est connue OU si le jeton est valable. Ne jamais ouvrir le relais sans l'un des deux : c'est la licence IGN.

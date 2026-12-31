@@ -23,6 +23,7 @@ async function jetonValable(env, jeton, z, x, y) {
   if (!charge || !sig || !env.RELAIS_SECRET || !egal(await signature(env, charge), sig)) return false;
   let p; try { p = JSON.parse(new TextDecoder().decode(deB64url(charge))); } catch { return false; }
   if (!p || !Array.isArray(p.z) || !(p.x > Date.now())) return false;
+  if (z <= 10) return true;   // vue d'ensemble et vignettes : la page s'ouvre sur la France avant de cadrer le tracé
   const lon = c => c / 2 ** z * 360 - 180, lat = l => Math.atan(Math.sinh(Math.PI * (1 - 2 * l / 2 ** z))) * 180 / Math.PI;
   return lat(y + 1) < p.z[2] && lat(y) > p.z[0] && lon(x) < p.z[3] && lon(x + 1) > p.z[1];
 }

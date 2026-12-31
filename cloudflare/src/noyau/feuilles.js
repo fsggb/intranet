@@ -52,13 +52,17 @@ export function verifierPlageEcriture(plage) {
   const nom = String(plage || "").split("!")[0].replace(/^'|'$/g, "").replace(/''/g, "'");
   if (!ONGLETS_ECRITURE.has(nom)) throw new Erreur("Écriture refusée dans l'onglet « " + nom + " ».", 403);
 }
+// Un texte saisi par quelqu'un reste un texte : l'apostrophe de tête (invisible dans la feuille) empêche Google d'y lire une formule. Sans elle, un chef qui
+// partage son accès pouvait écrire « ='Mineurs'!B2 » comme nom d'assistant et lire, dans sa propre liste, les données des autres groupes. Dates et nombres gardent leur type.
+const inerte = v => typeof v !== "string" || v === "" || /^(\d{1,2}\/\d{1,2}\/\d{4}|\d{1,9})$/.test(v) ? v : "'" + v;
+const inertes = lignes => lignes.map(l => l.map(inerte));
 export async function ecrireFeuille(env, data, plagesAOublier) {
   for (const d of data || []) verifierPlageEcriture(d.range);
-  if (data.length) await appelSheets(env, "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data });
+  if (data.length) await appelSheets(env, "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: data.map(d => ({ ...d, values: inertes(d.values) })) });
   await oublierFeuilles(env, plagesAOublier || []);
 }
 export async function ajouterFeuille(env, plage, ligne, plagesAOublier) {
   verifierPlageEcriture(plage);
-  await appelSheets(env, "/values/" + encodeURIComponent(plage) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { values: [ligne] });
+  await appelSheets(env, "/values/" + encodeURIComponent(plage) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { values: inertes([ligne]) });
   await oublierFeuilles(env, plagesAOublier || []);
 }

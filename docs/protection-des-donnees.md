@@ -21,6 +21,9 @@ Tout ce qui est dans GitHub est considéré comme **public**. Aucune donnée de 
 
 11. **Mes fichiers** : une base séparée par personne, choisie d'après sa session. Aucune adresse ne permet de lire les fichiers d'un autre, même pour un administrateur de l'intranet.
     Le responsable du compte Cloudflare y a accès techniquement, comme à toute la base. Effacés la nuit qui suit la suppression du compte.
+12. **Écriture dans le classeur** : tout texte saisi dans l'intranet y arrive comme du texte, jamais comme une formule (`noyau/feuilles.js`). Corrigé le 31/12/2026 :
+    un chef pouvait écrire une formule comme nom d'assistant et lire ainsi un autre onglet. Ne jamais appeler Google Sheets en écriture ailleurs que par ce fichier.
+13. **Contrôle des fuites** : `cloudflare/tests/acces-chef.mjs` appelle toutes les adresses avec chaque profil et des demandes piégées, et cherche des données d'un autre groupe dans les réponses.
 
 ## En cas de doute
 - La personne : Mon compte > « Déconnecter mes autres appareils ».

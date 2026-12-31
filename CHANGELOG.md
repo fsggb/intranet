@@ -1,6 +1,11 @@
 # Versions de l'intranet FSGGB
 Publier une version : changer `VERSION`, ajouter ici la section correspondante, envoyer sur `main`.
 
+## 1.2.2 (31/12/2026)
+- Sécurité : ce qu'un chef saisit en partageant son accès reste du texte dans le classeur, il ne peut plus y devenir une formule.
+- Sécurité : la liste des accès partagés n'est envoyée qu'aux personnes qui peuvent partager le leur.
+- Contrôle automatique à chaque modification : plus de 8 000 demandes croisées vérifient que les données d'un groupe ne sortent pas vers un autre.
+
 ## 1.2.1 (31/12/2026)
 - Word, Excel, PowerPoint et les autres applications s'ouvrent plus vite et ne restent plus bloquées au chargement.
 

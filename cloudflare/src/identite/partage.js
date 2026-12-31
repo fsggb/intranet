@@ -55,7 +55,7 @@ async function assistants({ env, r, chemin, json }) {
   const norm = t => String(t || "").trim().replace(/\s+/g, " ").toLowerCase();
   const sontLesMiens = x => role === "admin" || (norm(x.groupe) === norm(gnom) && norm(x.unite) === norm(unom));   // administrateur : toutes les lignes ; sinon même groupe et même unité que moi (colonnes B et C)   // l'administrateur partage un accès « équipe nationale » (toutes les données, sans les droits d'administration)
   if (chemin === "/auth/assistants") {
-    const rows = (await lignesAssistants(env).catch(() => [])).filter(sontLesMiens);
+    const rows = peutPartager ? (await lignesAssistants(env).catch(() => [])).filter(sontLesMiens) : [];   // sans accès à partager : rien. Un compte sans groupe ni unité « correspondait » aux lignes nationales (groupe et unité vides).
     return json(200, { ok: true, peut: peutPartager, role, motif: peutPartager ? "" : (role === "admin" ? "Les droits d'administrateur ne se partagent pas." : h && h.source === "partage" ? "Un accès partagé ne peut pas être repartagé." : "Votre profil n'a pas d'accès à partager."), assistants: rows.map(x => ({ mail: x.mail, nom: x.nom, prenom: x.prenom, expire: x.expire, termine: !!x.expire && x.expire < Date.now(), date: x.date })) });
   }
   if (!peutPartager) throw new Erreur("Vous ne pouvez pas partager votre accès.", 403);

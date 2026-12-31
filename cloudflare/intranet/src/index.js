@@ -345,7 +345,7 @@ async function servir(req, env, ctx) {
       ? await env.APPLICATIONS.fetch(new Request(new URL("/" + cle + url.search, "https://outil.interne"), { method: req.method, headers: propre }))
       : await fetch((appExt ? "https://fsggb.github.io/" : PROD) + cle + url.search, { method: req.method, headers: propre, redirect: "follow" });
     const h = new Headers(r.headers); h.delete("set-cookie"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
-    // Moteur d'une application (Word : 46 Mo) : son nom porte une empreinte, il ne change jamais. Le navigateur le garde, sinon il est retéléchargé à chaque ouverture.
+    // Moteur d'une application (Word : 9 Mo compressés) : son nom porte une empreinte, il ne change jamais. Le navigateur le garde, sinon il est retéléchargé à chaque ouverture.
     h.set("cache-control", r.status === 200 && /-[0-9a-f]{12,}(_bg)?\.(wasm|js|css)$/.test(cle) ? "private, max-age=31536000, immutable" : /\.(wasm|js|css)$/.test(cle) ? "private, no-cache" : "private, no-store");   // sans empreinte : revérifié à chaque fois (304 si inchangé)
     if (env.APPLICATIONS && !appExt) h.set("content-security-policy", ISOLEES);
     const rep = new Response(r.body, { status: r.status, headers: h });

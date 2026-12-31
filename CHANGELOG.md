@@ -1,6 +1,9 @@
 # Versions de l'intranet FSGGB
 Publier une version : changer `VERSION`, ajouter ici la section correspondante, envoyer sur `main`.
 
+## 1.2.1 (31/12/2026)
+- Word, Excel, PowerPoint et les autres applications s'ouvrent plus vite et ne restent plus bloquées au chargement.
+
 ## 1.2.0 (31/12/2026)
 - « Mes fichiers » : chacun retrouve ses documents dans le menu et dans chaque application (Word, Excel, Photoshop…), sur tous ses appareils.
 - Les documents créés par ChatGDB sont faits au nom de la personne et rangés dans ses fichiers.

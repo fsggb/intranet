@@ -97,6 +97,8 @@ Demande explicite du responsable : ChatGDB prend **toujours la dernière version
 
 ## Mes fichiers (31/12/2026) : à ne pas défaire
 - Demande du responsable : ce que ChatGDB crée est fait **au nom de la personne**, qui le retrouve dans ses fichiers et dans les applications. Tout est dans `docs/mes-fichiers.md`.
+- **Gros moteurs des applications** (Word : 133 Mo, 34 Mo compressés) : `cloudflare/applications` les compresse à la construction et annonce leur taille. Sans la taille annoncée et `ctx.waitUntil`,
+  un téléchargement sur trois arrivait coupé, parfois avec une réponse « 200 » : l'application restait sur « Loading ». L'intranet ne laisse le navigateur garder un moteur que si sa taille est annoncée.
 - **Applications Google Apps Script des autres** (Comptabilité, Annuaire, Gestion unité, Procuration…) : ne pas y toucher, le responsable de l'intranet ne s'en occupe pas. Seule la boutique est à lui.
 
 ## Crédits de ChatGDB et cartes IGN exportées (31/12/2026) : à ne pas défaire

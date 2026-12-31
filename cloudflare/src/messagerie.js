@@ -200,6 +200,23 @@ export async function purgerAide(env, maintenant = Date.now()) {
     env.DB.prepare("DELETE FROM aide_fils WHERE maj < ? AND NOT EXISTS (SELECT 1 FROM aide_msgs WHERE fil = aide_fils.id)").bind(limite.getTime())
   ]);
 }
+// Signalement transmis par ChatGDB au service informatique : il ouvre un fil dans l'Aide (où l'équipe répond à la personne) et prévient par e-mail. Aucune clé GitHub n'est nécessaire.
+const SIGNALEMENTS_JOUR = 5;
+export async function signaler(env, qui, e) {
+  if (!pret) { await tables(env); await colonnes(env); pret = true; }
+  const titre = String(e.titre || "").replace(/\s+/g, " ").trim().slice(0, 140), detail = String(e.description || "").trim().slice(0, 3000), t = Date.now();
+  if (!titre || detail.length < 10) return "Refusé : il faut un titre et une description précise.";
+  const memes = (await env.DB.prepare("SELECT m.texte FROM aide_msgs m JOIN aide_fils f ON f.id = m.fil WHERE f.email = ? AND m.auteur = 'ia' AND m.nom = 'ChatGDB' AND m.cree > ?").bind(qui.e, t - 86400e3).all()).results;
+  if (memes.some(m => m.texte.startsWith("Signalement : " + titre + "\n"))) return "Déjà signalé aujourd'hui : le service informatique l'a reçu.";
+  if (memes.length >= SIGNALEMENTS_JOUR) return "Refusé : " + SIGNALEMENTS_JOUR + " signalements par jour au plus. Propose à la personne d'écrire dans la page Aide.";
+  const f = { id: ID(), email: qui.e, nom: String(qui.n || qui.e).slice(0, 80), cree: t };
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO aide_fils (id, email, nom, interlocuteur, statut, escalade, cree, maj) VALUES (?, ?, ?, 'claude', 'escalade', 1, ?, ?)").bind(f.id, f.email, f.nom, t, t),
+    env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree, type, data) VALUES (?, 'ia', 'ChatGDB', ?, ?, 'texte', '')").bind(f.id, ("Signalement : " + titre + "\n\n" + detail).slice(0, MAX_TEXTE), t)
+  ]);
+  let mail = true; try { await envoyerMail(env, env.GMAIL_SENDER, "[Signalement ChatGDB] " + titre, await dossier(env, f)); } catch { mail = false; }
+  return "Signalement transmis au service informatique : il est dans l'Aide de l'intranet" + (mail ? ", et un e-mail lui a été envoyé" : " (l'e-mail d'alerte n'est pas parti, mais le signalement est bien enregistré)") + ". La réponse arrivera dans la page Aide.";
+}
 export async function messagerie(req, env, ctx, url, json, erreur) {
   const r = await req.json().catch(() => ({}));
   let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }

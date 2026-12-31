@@ -2,7 +2,7 @@
 // L'identité est celle de la connexion unique ; le jeton remis au navigateur est celui du relais (/chat), signé avec RELAIS_SECRET.
 import { quiEstCe } from "./noyau/comptes.js";
 import { ADMIN_SEUL, etatCredits, famille, modelesProposes, signerJeton } from "./chatgdb.js";
-import { OUTILS_BASE, OUTIL_IMAGE, carteTexte } from "./chatgdb-outils.js";
+import { OUTILS_BASE, OUTIL_IMAGE, OUTIL_SIGNALER, carteTexte } from "./chatgdb-outils.js";
 import { FIXE, AUTONOMIE, VIGILANCE, CHARTE, PRIORITE, APPS, APPROF, STANDARD } from "./chatgdb-prompt.js";
 
 // Outils web selon la famille (les versions récentes filtrent les résultats elles-mêmes, sauf Haiku)
@@ -45,7 +45,7 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
     approfondie ? APPROF : STANDARD, apps.length ? APPS : ""].filter(Boolean).join("\n\n");
   const [noyau, carte] = await Promise.all([noyauChatgdb(env), env.CHATGDB ? carteTexte(env) : ""]);
   const systeme = [Object.values(noyau.commun).concat(FIXE).join("\n\n") + (carte ? "\n\nCARTE DE LA BASE DE CONNAISSANCES (outils chercher_connaissances, lire_fiche, carte_connaissances) :\n" + carte : ""), variable];
-  const outils = OUTILS_BASE.concat(r.web === false ? [] : [OUTIL_IMAGE,
+  const outils = OUTILS_BASE.concat(OUTIL_SIGNALER, r.web === false ? [] : [OUTIL_IMAGE,
     { type: "web_search_" + WEB[fam], name: "web_search", max_uses: approfondie ? 12 : 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
     { type: "web_fetch_" + (WEB[fam] === "20260209" ? "20260209" : "20250910"), name: "web_fetch", max_uses: approfondie ? 8 : 3 }]);
   if (apps.length) outils.push({ name: "application", description: "Ouvre et manipule une application de ScoutHub dans le volet d'artefact (décrit par la page).", input_schema: { type: "object", properties: {} } });

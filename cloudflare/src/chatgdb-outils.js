@@ -1,9 +1,12 @@
 // Outils de ChatGDB exécutés côté serveur, sans Apps Script : base de connaissances (fiches publiées par le dépôt ChatGDB,
 // lues dans le Worker « chatgdb » par liaison de service : toujours la version déployée depuis GitHub).
 import { quiEstCe } from "./noyau/comptes.js";
+import { signaler } from "./messagerie.js";
 import { OUTILS_DOCUMENTS, estOutilDocument, outilDocument } from "./documents.js";
 
 export const OUTIL_IMAGE = { name: "voir_image", description: "Télécharge une image à partir de son adresse directe (https) pour que tu la VOIES réellement (photo, schéma, carte, capture…). À utiliser sur les adresses d'images trouvées dans les résultats de recherche ou données par l'utilisateur. Formats : JPEG, PNG, GIF, WebP, 4 Mo au plus.", input_schema: { type: "object", properties: { url: { type: "string", description: "Adresse directe de l'image, en https." } }, required: ["url"] } };
+// Le seul moyen de prévenir l'équipe : n'annonce rien d'autre comme « transmis »
+export const OUTIL_SIGNALER = { name: "signaler_probleme", description: "Transmet un problème au service informatique de la fédération (l'administrateur) : panne, fonction manquante, erreur d'un outil de l'intranet ou de toi-même. Il arrive dans l'Aide et par e-mail. À utiliser quand la personne demande de signaler quelque chose, ou, avec son accord, quand un défaut l'empêche d'avancer. Une fois par problème. Ne dis « c'est signalé » que si cet outil l'a confirmé.", input_schema: { type: "object", properties: { titre: { type: "string", description: "Le problème en quelques mots." }, description: { type: "string", description: "Ce que la personne voulait faire, ce qui se passe, ce que tu as constaté, la cause si elle est connue. Pas de donnée personnelle ou sensible." } }, required: ["titre", "description"] } };
 export const OUTILS_BASE = [
   { name: "chercher_connaissances", description: "Cherche dans la base de connaissances de la fédération : fiches de synthèse détaillées tirées de la documentation (froissartage, nœuds et matelotage, cuisine de camp, feu, entretien des outils, pyrotechnie, topographie, cryptographie, documents religieux, carnet de chants) et notices complètes des applications de ScoutHub. À consulter AVANT le web pour toute question technique scoute ou sur une application. Cherche dans le texte entier, section par section, et tolère les fautes. Renvoie les sections les plus proches : identifiant de la fiche, titre, thème, section, extrait.", input_schema: { type: "object", properties: { requete: { type: "string", description: "Quelques mots-clés ou la question." }, theme: { type: "string", description: "Facultatif : limiter à un thème (ex. Froissartage)." } }, required: ["requete"] } },
   { name: "carte_connaissances", description: "Montre ce que contient la base de connaissances : sans thème, la liste des thèmes ; avec un thème, toutes ses fiches et leurs sections. À utiliser quand chercher_connaissances ne trouve pas, ou pour savoir ce qui existe sur un sujet.", input_schema: { type: "object", properties: { theme: { type: "string", description: "Facultatif : un thème de la carte (ex. Applications)." } } } },
@@ -57,6 +60,7 @@ export async function chatgdbOutil(req, env, json, erreur) {
   let res;
   try {
     if (estOutilDocument(r.nom)) res = await outilDocument(env, vu.e, r.nom, e);
+    else if (r.nom === "signaler_probleme") res = comme ? "Signalement impossible pendant une simulation." : await signaler(env, qui, e);
     else if (!env.CHATGDB) res = "Base de connaissances indisponible.";
     else if (/^(chercher_connaissances|lire_fiche|carte_connaissances)$/.test(r.nom)) res = await outilConnaissances(env, r.nom, e);
     else if (r.nom === "voir_image") res = await imageDistante(e.url, new Set((Array.isArray(r.urls) ? r.urls : []).slice(0, 300).map(u => String(u).slice(0, 2000))));

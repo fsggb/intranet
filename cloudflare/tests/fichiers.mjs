@@ -1,0 +1,31 @@
+// « Mes fichiers » : chacun n'atteint que les siens, l'IA n'écrase jamais le travail de la personne, limites et purge. Tout est inventé.
+import assert from "node:assert"; import { DatabaseSync } from "node:sqlite"; import { d1 } from "./base-d1.mjs";
+const S = new URL("../src/", import.meta.url).pathname, { sha256 } = await import(S + "noyau/base.js"), { Fichiers, purgerFichiers, MAX_TOTAL } = await import(S + "fichiers.js"), serveur = (await import(S + "index.js")).default;
+const A = d1(new URL("../schema.sql", import.meta.url).pathname), coffres = new Map();
+const etat = () => { const db = new DatabaseSync(":memory:"); return { storage: { transactionSync: f => f(), sql: { exec(q, ...a) { const s = db.prepare(q), b = a.map(x => x instanceof ArrayBuffer ? new Uint8Array(x) : x); const l = s.columns().length ? s.all(...b) : (s.run(...b), []); return { toArray: () => l, [Symbol.iterator]: () => l[Symbol.iterator]() }; } } } }; };
+const env = { DB: A, ORIGINES: "https://intranet.fsggb.workers.dev", FICHIERS: { idFromName: n => n, get: n => { if (!coffres.has(n)) coffres.set(n, new Fichiers(etat())); const c = coffres.get(n); return { fetch: (u, o) => c.fetch(new Request(u, o)) }; } } };
+const J = { a: "1".repeat(64), b: "2".repeat(64) };
+for (const k of ["a", "b"]) { A.db.prepare("INSERT INTO users (email,role,fsggb,created) VALUES (?,?,1,1)").run("test-" + k + "@fsggb.fr", "adherent"); A.db.prepare("INSERT INTO sessions (hash,email,exp,created) VALUES (?,?,?,1)").run(await sha256(J[k]), "test-" + k + "@fsggb.fr", Date.now() + 1e8); }
+const post = (c, body, origine = env.ORIGINES) => serveur.fetch(new Request("https://s/fichiers/" + c, { method: "POST", headers: { Origin: origine }, body }), env, { waitUntil() {} });
+const demande = async (c, o) => { const r = await post(c, JSON.stringify(o)); return { s: r.status, ...(await r.json()) }; };
+const ecrire = async (k, octets, m) => { const f = new FormData(); f.set("token", J[k]); for (const [a, b] of Object.entries(m)) f.set(a, String(b)); f.set("fichier", new Blob([octets]), "x"); const r = await post("ecrire", f); return { s: r.status, ...(await r.json()) }; };
+const lire = async (k, id) => { const r = await post("lire", JSON.stringify({ token: J[k], id })); return { s: r.status, o: new Uint8Array(await r.arrayBuffer()) }; };
+let n = 0; const ok = (nom, x) => { assert.ok(x, nom); n++; };
+const gros = new Uint8Array(4e6).map((_, i) => i * 7 % 251);
+const f = await ecrire("a", gros, { nom: "Affiche.psd", appli: "Photoshop", ia: 1, cle: "conv|1" }); ok("écrit au nom de la personne", f.s === 200 && f.fichier.ia && f.fichier.nom === "Affiche.psd");
+ok("relu à l'identique (plusieurs morceaux)", Buffer.compare(Buffer.from((await lire("a", f.fichier.id)).o), Buffer.from(gros)) === 0);
+ok("l'autre compte ne voit rien", (await demande("liste", { token: J.b })).fichiers.length === 0); ok("ni ne lit", (await lire("b", f.fichier.id)).s === 404);
+ok("ni ne supprime", (await demande("supprimer", { token: J.b, id: f.fichier.id })).s === 404); ok("ni ne remplace", (await ecrire("b", "x", { id: f.fichier.id, appli: "Photoshop", nom: "x" })).fichier.id !== f.fichier.id);
+ok("sans session : refus", (await demande("liste", {})).s === 401 && (await demande("liste", { token: "9".repeat(64) })).s === 401); ok("autre site : refus", (await post("liste", JSON.stringify({ token: J.a }), "https://ailleurs.fr")).status === 403);
+const g = await ecrire("a", "v2", { nom: "Affiche.psd", appli: "Photoshop", ia: 1, cle: "conv|1" }); ok("l'IA met à jour sa version", g.fichier.id === f.fichier.id && g.fichier.taille === 2);
+const p = await ecrire("a", "moi", { id: f.fichier.id, base: g.fichier.maj }); ok("la personne enregistre", p.fichier.id === f.fichier.id && !p.copie);
+const h = await ecrire("a", "v3", { nom: "Affiche.psd", appli: "Photoshop", ia: 1, cle: "conv|1" }); ok("l'IA n'écrase pas la personne", h.fichier.id !== f.fichier.id && h.fichier.nom === "Affiche (2).psd" && Buffer.from((await lire("a", f.fichier.id)).o).toString() === "moi");
+const h2 = await ecrire("a", "v4", { nom: "Affiche.psd", appli: "Photoshop", ia: 1, cle: "conv|1" }); ok("puis continue sur sa copie", h2.fichier.id === h.fichier.id);
+const c = await ecrire("a", "vieux", { id: f.fichier.id, base: 5, nom: "Affiche.psd", appli: "Photoshop" }); ok("ouvert à deux endroits : on garde les deux", c.copie && c.fichier.id !== f.fichier.id);
+const r = await demande("renommer", { token: J.a, id: f.fichier.id, nom: "../Fête\u0000<b>" }); ok("nom nettoyé, extension gardée", r.fichier.nom === ".. Fête b .psd".replace(" .psd", ".psd"));
+const s = await ecrire("a", "ia", { id: f.fichier.id, base: p.fichier.maj, nom: "Autre.psd", appli: "Photoshop", ia: 1 }); ok("nom choisi par la personne gardé", s.fichier.id === f.fichier.id && /^\.\. Fête/.test(s.fichier.nom));
+ok("application inconnue refusée", (await ecrire("a", "x", { nom: "x", appli: "../x" })).s === 400); ok("trop lourd refusé", (await ecrire("a", new Uint8Array(20e6 + 1), { nom: "x", appli: "Word" })).s === 413);
+coffres.get("test-a@fsggb.fr").sql.exec("UPDATE fichiers SET taille = ? WHERE id = ?", MAX_TOTAL, c.fichier.id); ok("espace plein : message clair", /plein/.test((await ecrire("a", "x", { nom: "x", appli: "Word" })).error.message));
+ok("supprimé", (await demande("supprimer", { token: J.a, id: c.fichier.id })).s === 200 && (await lire("a", c.fichier.id)).s === 404);
+ok("rien à purger", await purgerFichiers(env) === 0); A.db.exec("DELETE FROM users WHERE email = 'test-a@fsggb.fr'"); ok("compte supprimé : fichiers effacés", await purgerFichiers(env) === 1 && coffres.get("test-a@fsggb.fr").total().n === 0);
+console.log(n + " contrôles réussis");

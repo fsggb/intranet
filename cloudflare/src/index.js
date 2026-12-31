@@ -8,6 +8,7 @@
 //   (documents)                            documents.js         Recherche et lecture des documents de l'intranet (outils de ChatGDB et de l'Aide)
 //   /fiches/*                              fiches.js            Brouillons de connaissances (ChatGDB → GitHub → administrateur)
 //   /aide/*                                messagerie.js        Messagerie d'aide
+//   /fichiers/*                            fichiers.js          « Mes fichiers » : documents de chaque personne
 //   /ign/*, /scan25/*, /lien, /direct/*    cartes.js, liens.js, partage.js   ScoutMap : fonds IGN, liens courts, partage en direct
 //   (toutes les 15 minutes)                synchro.js           Synchronisation des applications ; purge nocturne de l'aide
 //
@@ -24,8 +25,9 @@ import { chatgdbConfig } from "./chatgdb-config.js";
 import { chatgdbOutil } from "./chatgdb-outils.js";
 import { indexer } from "./documents.js";
 import { messagerie, purgerAide } from "./messagerie.js";
+import { Fichiers, fichiers, purgerFichiers } from "./fichiers.js";
 
-export { Partage };
+export { Partage, Fichiers };
 
 function lecture({ req, env, ctx, url, chemin }) {
   if (chemin.startsWith("/direct/")) return direct(req, env, url);
@@ -37,6 +39,7 @@ async function traiter({ req, env, ctx, url, chemin, entetes, json, erreur }) {
   if (chemin === "/chatgdb/credits" || chemin === "/chatgdb/rapide") return chatgdbConfig(req, env, url, json, erreur);
   if (chemin === "/chatgdb/outil") return chatgdbOutil(req, env, json, erreur);
   if (chemin.startsWith("/aide/")) return messagerie(req, env, ctx, url, json, erreur);
+  if (chemin.startsWith("/fichiers/")) return fichiers(req, env, url, entetes, json);
   if (chemin === "/ign/jeton") return jetonCartes(req, env, json, erreur);   // page exportée par ScoutMap (ouverte à toutes nos pages, sans compte)
   // Identité par le jeton du relais (45 minutes), remis par /chatgdb/rapide
   const qui = await verifierJeton(req.headers.get("x-scouthub-jeton"), env.RELAIS_SECRET);
@@ -79,6 +82,7 @@ export default {
     ctx.waitUntil(lancerSynchro(env));
     ctx.waitUntil(indexer(env).catch(e => console.log("documents : " + (e && e.message || e))));   // texte des documents de l'intranet, pour ChatGDB
     const d = new Date(event.scheduledTime || Date.now());
+    if (d.getUTCHours() === 2 && d.getUTCMinutes() < 15) ctx.waitUntil(purgerFichiers(env).catch(e => console.log("purge des fichiers : " + (e && e.message || e))));
     if (d.getUTCHours() === 2 && d.getUTCMinutes() < 15) ctx.waitUntil(purgerAide(env, d.getTime()).catch(e => console.log("purge de l'aide : " + (e && e.message || e))));
   }
 };

@@ -6,7 +6,7 @@
   if (!window.Hub || !window.indexedDB || !window.crypto || !crypto.subtle) return;
   const BASE = "scouthub-hors-ligne", DUREE = 14 * 864e5, MAJ = 6 * 36e5, REGLAGES = "scouthub.horsligne", MAX_LIGNES = 3000;
   const RACINE = new URL(".", document.currentScript.src), PORTAIL = "scouthub-portail-v1", APP = "scouthub-app-";
-  const PAGES = ["index", "outils", "documentation", "inscriptions", "registre", "rubrique", "document", "aide", "guide", "compte", "partage"].map(p => p + ".html");
+  const PAGES = ["index", "outils", "documentation", "inscriptions", "registre", "rubrique", "document", "aide", "guide", "compte", "partage", "mes-fichiers", "application"].map(p => p + ".html");
   const APPS = ["Word", "Excel", "PowerPoint", "PDF", "Photoshop", "Premiere", "Illustrator", "InDesign", "Lightroom", "Figma", "SubstancePainter", "AfterEffects", "ProTools"];
   const LISIBLES = new Set(["outils", "entrees", "menu", "rubrique", "textes", "assistants"]);
   const moi = () => (Hub.cachedUser() || {}).email || "", simule = () => !!Hub.simule();

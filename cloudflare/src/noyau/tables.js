@@ -11,6 +11,7 @@ const TABLES = {
   outil_modifs: "cle TEXT PRIMARY KEY, nom TEXT, description TEXT, url TEXT, image TEXT, publique TEXT, masque INTEGER NOT NULL DEFAULT 0, maj INTEGER NOT NULL",
   neurons: "jour TEXT PRIMARY KEY, n REAL NOT NULL DEFAULT 0, appels INTEGER NOT NULL DEFAULT 0",
   dictees: "jour TEXT NOT NULL, qui TEXT NOT NULL, s REAL NOT NULL DEFAULT 0, PRIMARY KEY (jour, qui)",
+  fichiers_comptes: "email TEXT PRIMARY KEY, octets INTEGER NOT NULL, maj INTEGER NOT NULL",
   vignettes: "cle TEXT PRIMARY KEY, type TEXT NOT NULL, donnees TEXT NOT NULL, maj INTEGER NOT NULL"
 };
 const pretes = new WeakMap();   // base → tables déjà vérifiées par cette instance : une seule fois chacune

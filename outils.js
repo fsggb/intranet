@@ -11,7 +11,7 @@
   function tile(a) {
     const link = document.createElement("a"); link.dataset.app = a.id;
     if (adminReel()) { link.draggable = true; link.setAttribute("aria-roledescription", "outil déplaçable"); }
-    link.className = "app-tile" + (a.featured ? " featured" : "") + (a.masque ? " is-hidden" : ""); link.href = Portail.safeUrl(a.url) ? a.url : "#";
+    link.className = "app-tile" + (a.featured ? " featured" : "") + (a.masque ? " is-hidden" : ""); link.href = Portail.safeUrl(a.url) ? Hub.lienOutil(a.url) : "#";
     if (!a.local) { link.target = "_blank"; link.rel = "noopener"; }
     // Application extérieure branchée sur la connexion unifiée (propriété « sso » de config.js = identifiant dans
     // APPS_AUTORISEES) : code à usage unique (60 s) ajouté à l'adresse, que l'application échange auprès de auth.fsggb.workers.dev.

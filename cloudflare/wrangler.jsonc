@@ -14,8 +14,8 @@
     { "binding": "DB", "database_name": "scouthub", "database_id": "1fbba344-d555-438e-b948-7bffefe30e5b" }
   ],
   // Partage en direct de ScoutMap : un Durable Object par partage (stockage SQLite, offre gratuite)
-  "durable_objects": { "bindings": [{ "name": "PARTAGE", "class_name": "Partage" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Partage"] }],
+  "durable_objects": { "bindings": [{ "name": "PARTAGE", "class_name": "Partage" }, { "name": "FICHIERS", "class_name": "Fichiers" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Partage"] }, { "tag": "v2", "new_sqlite_classes": ["Fichiers"] }],
   // Secrets du compte (Secrets Store « default_secrets_store »), lus avec await env.NOM.get()
   "secrets_store_secrets": [
     { "binding": "ANTHROPIC_KEY", "store_id": "0d38faa59339406ca83b45947aab0995", "secret_name": "ANTHROPIC_KEY" },
@@ -34,7 +34,7 @@
     "IGN_COUCHE": "GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR",
     "CREDITS_FENETRE": "100",
     "FENETRE_HEURES": "5",
-    "CREDITS_SEMAINE": "120",
+    "CREDITS_SEMAINE": "300",
     "BONUS_MAX": "40",
     "NEURONS_JOUR": "10000",
     "TURN_KEY_ID": "29924b06b96b9c981e6d91e7eaf53265",

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IyCCqEgH9oSekDgvXqtCcWLF1RnhyMykRH5jie+IjFY=' https://accounts.google.com/gsi/client https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://auth.fsggb.workers.dev https://donnees.fsggb.workers.dev https://scouthub.fsggb.workers.dev https://intranet.fsggb.workers.dev https://accounts.google.com/gsi/; frame-src 'self' blob: https:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'self' blob:; base-uri 'self'; form-action 'self'">
+  <script>if (window.top !== window.self) document.documentElement.remove();</script>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000761">
+  <meta name="robots" content="noindex">
+  <title>Application · Intranet</title>
+  <link rel="icon" type="image/png" href="assets/fsggb.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons-app/masque-512.png">
+  <meta name="theme-color" content="#000761">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="couleurs.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="hub.css">
+  <link rel="stylesheet" href="fichiers.css">
+</head>
+<body class="ap">
+  <header class="ap-barre">
+    <a href="outils.html" title="Retour aux outils" aria-label="Retour aux outils"><img src="assets/fsggb.png" alt=""></a>
+    <strong id="ap-nom"></strong>
+    <button type="button" id="ap-mes" aria-expanded="false" aria-controls="ap-volet">Mes fichiers</button>
+    <span id="ap-fichier"></span>
+    <span id="ap-etat" role="status"></span>
+    <button type="button" id="ap-enregistrer" hidden>Enregistrer</button>
+    <button type="button" id="ap-telecharger" hidden>Télécharger</button>
+  </header>
+  <aside class="ap-volet" id="ap-volet" aria-label="Mes fichiers" hidden>
+    <div class="ap-volet-tete"><strong>Mes fichiers</strong><button type="button" class="ghost small" id="ap-fermer">Nouveau document</button></div>
+    <div id="ap-liste"></div>
+    <a class="ap-tous" href="mes-fichiers.html">Tous mes fichiers</a>
+  </aside>
+  <iframe id="ap-cadre" title="Application" allow="clipboard-read; clipboard-write; fullscreen; microphone"></iframe>
+  <script src="config.js"></script>
+  <script src="noyau.js"></script>
+  <script src="common.js"></script>
+  <script src="fichiers.js"></script>
+  <script src="application.js"></script>
+</body>
+</html>

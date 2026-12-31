@@ -95,9 +95,13 @@ Demande explicite du responsable : ChatGDB prend **toujours la dernière version
 - **Vendeurs** : onglet « Vendeurs » du classeur (Nom, Mail) ; visibilité « Vendeurs » dans `noyau/visibilite.js`. Section Boutique : 3 entrées administrateur, 2 vendeur, 1 pour les autres.
 - **Version publiée** : changer `VERSION` + section dans `CHANGELOG.md` ; `release.yml` crée la version GitHub.
 
+## Mes fichiers (31/12/2026) : à ne pas défaire
+- Demande du responsable : ce que ChatGDB crée est fait **au nom de la personne**, qui le retrouve dans ses fichiers et dans les applications. Tout est dans `docs/mes-fichiers.md`.
+- **Applications Google Apps Script des autres** (Comptabilité, Annuaire, Gestion unité, Procuration…) : ne pas y toucher, le responsable de l'intranet ne s'en occupe pas. Seule la boutique est à lui.
+
 ## Crédits de ChatGDB et cartes IGN exportées (31/12/2026) : à ne pas défaire
 - **Crédits : une tâche commencée va toujours au bout** (demande explicite du responsable). Le contrôle se fait au début du message (`/chatgdb/rapide`), pas à chaque appel de `/chat` ;
-  seul un coupe-circuit reste (dépassement d'une fenêtre entière). Le dépassement est retiré des 5 heures suivantes (`etatCredits`). Fenêtre : 100 crédits (`CREDITS_FENETRE`).
+  seul un coupe-circuit reste (dépassement d'une fenêtre entière). Le dépassement est retiré des 5 heures suivantes (`etatCredits`). Fenêtre : 100 crédits (`CREDITS_FENETRE`), semaine : 300 (`CREDITS_SEMAINE`), choisis par le responsable.
 - ChatGDB reçoit son solde à chaque message (`CREDITS` dans `chatgdb-prompt.js`) dans la partie variable, jamais dans la partie gardée en cache.
 - **Cartes IGN hors de nos sites** : `cloudflare/src/cartes.js`. Une page exportée par ScoutMap porte un jeton signé (`POST /ign/jeton`, un an, limité à la zone du travail, 4° au plus) ;
   la tuile est servie si l'origine est connue OU si le jeton est valable. Ne jamais ouvrir le relais sans l'un des deux : c'est la licence IGN.

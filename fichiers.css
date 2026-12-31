@@ -1,0 +1,31 @@
+/* « Mes fichiers » (mes-fichiers.html) et applications ouvertes avec leurs fichiers (application.html). Couleurs : couleurs.css. */
+.mf-liste{list-style:none;margin:0;padding:0}
+.mf-liste li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--l-e7e4dc)}
+.mf-liste li:last-child{border-bottom:0}
+.panel .mf-nom,.mf-nom{flex:1;min-width:0;color:var(--text);text-decoration:none;display:block}
+.mf-nom strong{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mf-nom:hover strong{text-decoration:underline}
+.mf-nom small,.mf-info{color:var(--text-secondary);font-size:13px}
+.mf-nom .mf-erreur{color:var(--accent);font-weight:600}
+.mf-info{margin:8px 4px}
+.mf-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.mf-sur{font-size:13px}
+.mf-renommer{flex:1;display:flex;gap:6px;min-width:0}
+.mf-renommer input{flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--l-cfcabd);border-radius:6px;background:var(--bg);color:var(--text)}
+@media (max-width:640px){.mf-liste li{flex-direction:column;align-items:stretch;gap:6px}.mf-actions{justify-content:flex-start}}
+body.ap{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.ap-barre{display:flex;align-items:center;gap:10px;height:34px;flex:none;padding:0 10px;background:var(--navy);color:#fff;font:13px system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=dark] .ap-barre{background:#14171d}
+.ap-barre a{display:flex}.ap-barre img{height:22px;width:auto}
+.ap-barre button{font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:6px;padding:2px 9px;cursor:pointer;opacity:.9;white-space:nowrap}
+.ap-barre button:hover,.ap-barre button[aria-expanded=true]{opacity:1;text-decoration:underline}
+#ap-fichier{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#ap-etat{margin-left:auto;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#ap-etat.alerte{opacity:1;font-weight:700;color:var(--gold)}
+#ap-cadre{flex:1;width:100%;border:0;min-height:0}
+.ap-volet{position:fixed;z-index:5;top:34px;left:0;width:min(440px,100vw);max-height:calc(100dvh - 34px);overflow:auto;background:var(--f-ffffff);color:var(--text);border:1px solid var(--l-e7e4dc);border-radius:0 0 12px 0;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:12px}
+.ap-volet[hidden]{display:none}
+.ap-volet-tete{display:flex;justify-content:space-between;align-items:center}
+.ap-volet .mf-liste li{flex-direction:column;align-items:stretch;gap:5px}.ap-volet .mf-actions{justify-content:flex-start}
+.ap-tous{display:block;margin:10px 4px 2px;color:var(--accent);font-size:13px}
+@media (max-width:640px){#ap-nom,#ap-telecharger{display:none}}

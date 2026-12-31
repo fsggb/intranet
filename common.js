@@ -171,6 +171,7 @@ else (() => {
       reglages: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>',
       administration: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 15-4-4 1.41-1.41L11 13.17l4.59-4.58L17 10l-6 6z"/></svg>',
       chatgdb: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      fichiers: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></svg>',
       partage: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 12.75c1.63 0 3.07.39 4.24.9 1.08.48 1.76 1.56 1.76 2.73V18H6v-1.61c0-1.18.68-2.26 1.76-2.73 1.17-.52 2.61-.91 4.24-.91zM4 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm1.13 1.1c-.37-.06-.74-.1-1.13-.1-.99 0-1.93.21-2.78.58A2.01 2.01 0 0 0 0 16.43V18h4.5v-1.61c0-.83.23-1.61.63-2.29zM20 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm4 3.43c0-.81-.48-1.53-1.22-1.85A6.95 6.95 0 0 0 20 14c-.39 0-.76.04-1.13.1.4.68.63 1.46.63 2.29V18H24v-1.57zM12 6c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3z"/></svg>',
       crayon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
       gaufre: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">'+[5,12,19].flatMap(y=>[5,12,19].map(x=>'<circle cx="'+x+'" cy="'+y+'" r="1.8"/>')).join('')+'</svg>',
@@ -183,6 +184,7 @@ else (() => {
     // puis Mon compte/Réglages/Administration/Déconnexion — reprend la structure « ACCES CHEFS » de l'ancien intranet.
     navItems(user) {
       const items = Hub.tabs(user).map(([id, label, href]) => ({ id, label, href, icon: Hub.ICONS[id] }));
+      items.push({ id: "fichiers", label: "Mes fichiers", href: ROOT.href + "mes-fichiers.html", icon: Hub.ICONS.fichiers });
       items.push({ id: "aide", label: "Aide", href: "aide.html", icon: Hub.ICONS.aide });
       items.push({ id: "compte", label: "Mon compte", href: "compte.html", icon: Hub.ICONS.compte });
       if (Hub.hl) items.push({ id: "horsligne", label: "Hors ligne", href: "compte.html#horsligne", icon: Hub.ICONS.horsligne });
@@ -254,9 +256,9 @@ else (() => {
       const sources = () => {
         const r = [];
         (Hub.tabs(Hub.user || Hub.cachedUser()) || []).forEach(([id, label, href]) => r.push({ type: "Page", nom: label, desc: "", href }));
-        r.push({ type: "Page", nom: "Mon compte", desc: "", href: "compte.html" }, { type: "Page", nom: "Aide", desc: "Écrire au service informatique", href: "aide.html" });
+        r.push({ type: "Page", nom: "Mon compte", desc: "", href: "compte.html" }, { type: "Page", nom: "Mes fichiers", desc: "Vos documents Word, Excel, Photoshop…", href: ROOT.href + "mes-fichiers.html" }, { type: "Page", nom: "Aide", desc: "Écrire au service informatique", href: "aide.html" });
         let apps = []; try { apps = (window.Portail && Portail.model ? Portail.model.apps : (JSON.parse(localStorage.getItem("scouthub.portail.vue") || "null") || {}).m.apps) || []; } catch {}
-        apps.filter(a => !a.masque && a.url).forEach(a => r.push({ type: "Outil", nom: a.nom, desc: a.desc || "", href: a.url, externe: !a.local }));
+        apps.filter(a => !a.masque && a.url).forEach(a => r.push({ type: "Outil", nom: a.nom, desc: a.desc || "", href: Hub.lienOutil(a.url), externe: !a.local }));
         (docs || []).forEach(d => r.push({ type: "Document", nom: d.nom, desc: d.description || "", href: d.url, externe: true }));
         return r;
       };
@@ -334,6 +336,8 @@ else (() => {
     },
     // Adresse d'un outil selon le site affiché. Intranet : les applications hébergées sur GitHub Pages passent par le même site (même
     // connexion). GitHub : ChatGDB et SoLeadWorks (ancien dossier « CathIA ») sont des sites voisins, pas des dossiers du portail.
+    // Adresse à OUVRIR : Word, Photoshop… s'ouvrent avec « Mes fichiers » (fichiers.js, chargé s'il est sur la page)
+    lienOutil: u => window.Fichiers ? Fichiers.lien(u) : u,
     adresseOutil(u) {
       u = String(u || "");
       if (Noyau.surIntranet())
@@ -362,7 +366,7 @@ else (() => {
       // « Outils » se présente comme une application de plus (icône de clé), en tête de la rubrique de la fédération.
       const cle = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a2 2 0 0 0 2.8 2.8l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.2-.5-.5-2.2z"/></svg>';
       const ok = a => !a.masque && a.url && !(typeof Hub.masquePerso === "function" && Hub.masquePerso(a.id));
-      const dApp = a => tuile(a.nom, a.url, /^(assets|images\/|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png", !a.local);
+      const dApp = a => tuile(a.nom, Hub.lienOutil(a.url), /^(assets|images\/|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png", !a.local);
       const fedeBloc = el("div", {}); p.append(fedeBloc);
       const dessinerFede = apps => { fedeBloc.textContent = ""; const r = rubrique("Applications de la fédération", [tuile("Outils", "outils.html", "", false, cle), ...apps.filter(a => ok(a) && a.fede).slice(0, 11).map(dApp)]); if (r) fedeBloc.append(...r); };
       dessinerFede([]);   // « Outils » est là tout de suite ; le reste arrive dès que la liste est lue
@@ -411,7 +415,7 @@ else (() => {
       Hub.placerRecherche();
     },
     filParDefaut(actif) {
-      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide", guide: "Guide" };
+      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide", guide: "Guide", fichiers: "Mes fichiers" };
       const nom = NOMS[actif] || document.title.replace(/\s*·.*$/, "") || "Intranet";
       return actif === "accueil" ? [{ label: "Accueil" }] : [{ label: "Accueil", href: ROOT.href + "index.html" }, { label: nom }];
     },
@@ -507,7 +511,7 @@ else (() => {
     },
     // Page d'une ligne de « Accueil » : « #view=Nom » (adresse d'une vue AppSheet) → la page du même nom ici ; une adresse https ou une page relative → telle quelle.
     pageAccueil(l) {
-      const vues = { documentation: "documentation.html", inscriptions: "inscriptions.html", "partage aux assistants": "partage.html", outils: "outils.html", aide: "aide.html", guide: "guide.html", "mon compte": "compte.html" };
+      const vues = { documentation: "documentation.html", inscriptions: "inscriptions.html", "partage aux assistants": "partage.html", outils: "outils.html", aide: "aide.html", guide: "guide.html", "mes fichiers": "mes-fichiers.html", "mon compte": "compte.html" };
       const lien = String(l.lien || ""), vue = /^#view=(.+)/i.exec(lien), nom = t => String(t || "").trim().toLowerCase();
       if (!lien || vue) return vues[nom(vue ? vue[1] : l.nom)] || "";
       return /^https:\/\/[^\s"'<>\\]+$/.test(lien) || /^[\w-]+\.html(\?[\w=&%.-]*)?$/.test(lien) ? lien : "";

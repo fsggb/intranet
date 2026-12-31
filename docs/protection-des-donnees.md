@@ -19,6 +19,9 @@ Tout ce qui est dans GitHub est considéré comme **public**. Aucune donnée de 
 9. **IA** : ChatGDB ne peut ni lire ni ouvrir les pages Inscriptions, Administration, Compte, Aide et Partage. Ses calculs tournent dans un cadre isolé.
 10. **Applications de bureautique** faites ailleurs : elles ne peuvent joindre aucun serveur (`scripts/isoler-applications.mjs`).
 
+11. **Mes fichiers** : une base séparée par personne, choisie d'après sa session. Aucune adresse ne permet de lire les fichiers d'un autre, même pour un administrateur de l'intranet.
+    Le responsable du compte Cloudflare y a accès techniquement, comme à toute la base. Effacés la nuit qui suit la suppression du compte.
+
 ## En cas de doute
 - La personne : Mon compte > « Déconnecter mes autres appareils ».
 - L'administrateur : Administration > la personne > « Fermer ses sessions », puis lire « Qui a consulté les inscriptions ».

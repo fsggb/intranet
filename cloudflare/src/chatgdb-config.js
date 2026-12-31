@@ -3,7 +3,7 @@
 import { quiEstCe } from "./noyau/comptes.js";
 import { ADMIN_SEUL, etatCredits, famille, modelesProposes, signerJeton } from "./chatgdb.js";
 import { OUTILS_BASE, OUTIL_IMAGE, OUTIL_SIGNALER, carteTexte } from "./chatgdb-outils.js";
-import { FIXE, AUTONOMIE, VIGILANCE, CHARTE, PRIORITE, APPS, APPROF, STANDARD } from "./chatgdb-prompt.js";
+import { CREDITS, FIXE, AUTONOMIE, VIGILANCE, CHARTE, PRIORITE, APPS, APPROF, STANDARD } from "./chatgdb-prompt.js";
 
 // Outils web selon la famille (les versions récentes filtrent les résultats elles-mêmes, sauf Haiku)
 const WEB = { haiku: "20250305", sonnet: "20260209", opus: "20260209" };
@@ -33,13 +33,16 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
     return json(200, { ok: true, chat: true, raison: "", voix: false, modeles: await modelesProposes(env, vuAdmin), role: vu.r, email: vu.e, admin: vuAdmin, rapide: true, credits: await etatCredits(env, vu), version: (await noyauChatgdb(env)).version });
   }
   // /chatgdb/rapide : paramètres de la conversation
+  // Crédits : vérifiés ici, au départ de chaque message. Le jeton remis vaut accord pour finir la tâche, même si elle dépasse (retiré des 5 heures suivantes).
+  const solde = await etatCredits(env, qui), vide = !admin && (solde.fenetre.reste <= 0 ? solde.fenetre : solde.semaine.reste <= 0 ? solde.semaine : null);
+  if (vide) return erreur(429, "Vos crédits " + (vide === solde.semaine ? "de la semaine" : "des " + (env.FENETRE_HEURES || 5) + " dernières heures") + " sont épuisés. Vous pourrez écrire de nouveau " + vide.renouvellement + ".");
   // La page demande une famille (« sonnet ») ou une version quelconque de cette famille : elle reçoit toujours la dernière.
   const voulue = famille(r.modele) || famille("claude-" + r.modele + "-"), fam = voulue && (admin || !ADMIN_SEUL.has(voulue)) ? voulue : FAMILLE_DEFAUT;
   const modele = (await modelesProposes(env, admin)).find(m => m.famille === fam).id, approfondie = r.profondeur === "approfondie";
   // [partie fixe (mise en cache chez Claude), partie variable] : le navigateur envoie les deux, la première avec cache_control.
   const apps = Array.isArray(r.apps) ? r.apps.slice(0, 40).map(n => String(n).replace(/[^\w À-ÿ.+-]/g, "").slice(0, 40)).filter(Boolean) : [];
   const interlocuteur = qui.n ? "INTERLOCUTEUR : tu parles avec " + String(qui.n).replace(/[\r\n]/g, " ").slice(0, 80) + " (compte de l'intranet vérifié). Appelle cette personne par son prénom, naturellement, sans en faire trop ; ne demande jamais son nom." : "";
-  const variable = [interlocuteur, AUTONOMIE, VIGILANCE, admin ? PRIORITE : CHARTE,
+  const variable = [interlocuteur, admin ? "" : CREDITS.replace("{reste}", Math.min(solde.fenetre.reste, solde.semaine.reste)).replace("{max}", solde.fenetre.max), AUTONOMIE, VIGILANCE, admin ? PRIORITE : CHARTE,
     r.custom ? "Préférences de l'utilisateur et consignes de l'interface (à respecter sauf si elles contredisent ce qui précède) : " + String(r.custom).slice(0, 14000) : "",
     r.style === "detail" ? "Style demandé : réponses détaillées et structurées." : "Style demandé : réponses courtes.",
     approfondie ? APPROF : STANDARD, apps.length ? APPS : ""].filter(Boolean).join("\n\n");
@@ -49,5 +52,5 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
     { type: "web_search_" + WEB[fam], name: "web_search", max_uses: approfondie ? 12 : 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
     { type: "web_fetch_" + (WEB[fam] === "20260209" ? "20260209" : "20250910"), name: "web_fetch", max_uses: approfondie ? 8 : 3 }]);
   if (apps.length) outils.push({ name: "application", description: "Ouvre et manipule une application de l'intranet dans le volet d'artefact (décrit par la page).", input_schema: { type: "object", properties: {} } });
-  return json(200, { ok: true, relais: "https://scouthub.fsggb.workers.dev/chat", jeton: await signerJeton(env, qui.e, qui.r), modele, jetons: approfondie ? 16000 : 8000, systeme, outils, version: "2023-06-01" });
+  return json(200, { ok: true, relais: "https://scouthub.fsggb.workers.dev/chat", jeton: await signerJeton(env, qui.e, qui.r), modele, jetons: approfondie ? 16000 : 8000, systeme, outils, credits: solde, version: "2023-06-01" });
 }

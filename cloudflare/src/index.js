@@ -16,7 +16,7 @@ import { enc, hex } from "./noyau/base.js";
 import { serveur } from "./noyau/http.js";
 import { verifierJeton, famille, ADMIN_SEUL, MAX_JETONS, modelesProposes, etatCredits, enregistrer, cleClaude, envoyerClaude, dicteeServeur } from "./chatgdb.js";
 import { fiches } from "./fiches.js";
-import { tuileIgn } from "./cartes.js";
+import { jetonCartes, tuileIgn } from "./cartes.js";
 import { lienCourt } from "./liens.js";
 import { direct, Partage } from "./partage.js";
 import { lancerSynchro } from "./synchro.js";
@@ -37,7 +37,8 @@ async function traiter({ req, env, ctx, url, chemin, entetes, json, erreur }) {
   if (chemin === "/chatgdb/credits" || chemin === "/chatgdb/rapide") return chatgdbConfig(req, env, url, json, erreur);
   if (chemin === "/chatgdb/outil") return chatgdbOutil(req, env, json, erreur);
   if (chemin.startsWith("/aide/")) return messagerie(req, env, ctx, url, json, erreur);
-  // Identité par le jeton du relais (15 minutes), remis par /chatgdb/rapide
+  if (chemin === "/ign/jeton") return jetonCartes(req, env, json, erreur);   // page exportée par ScoutMap (ouverte à toutes nos pages, sans compte)
+  // Identité par le jeton du relais (45 minutes), remis par /chatgdb/rapide
   const qui = await verifierJeton(req.headers.get("x-scouthub-jeton"), env.RELAIS_SECRET);
   if (!qui) return erreur(401, "Session ScoutHub invalide ou expirée : rechargez la page.");
   const admin = qui.r === "admin";
@@ -50,8 +51,8 @@ async function traiter({ req, env, ctx, url, chemin, entetes, json, erreur }) {
   if (chemin === "/chat" || chemin === "/") {
     if (!admin) {
       const etat = await etatCredits(env, qui);
-      if (etat.fenetre.reste <= 0) return erreur(429, "Limite de crédits des " + (env.FENETRE_HEURES || 5) + " dernières heures atteinte : réessayez plus tard.");
-      if (etat.semaine.reste <= 0) return erreur(429, "Limite de crédits de la semaine atteinte.");
+      // Le jeton n'est remis que s'il reste des crédits (chatgdb-config.js) : la tâche commencée peut finir. Coupe-circuit au-delà d'une fenêtre entière de dépassement.
+      if (Math.max(etat.fenetre.depasse, etat.semaine.depasse) >= etat.fenetre.max) return erreur(429, "Cette tâche a dépassé deux fois vos crédits : elle est arrêtée ici.");
     }
     let corps; try { corps = await req.json(); } catch { return erreur(400, "Requête invalide."); }
     const fam = famille(corps.model);

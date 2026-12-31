@@ -17,7 +17,7 @@ export const MAX_JETONS = 128000, CREDIT_DOLLARS = 0.001;       // plafond de s�
 
 // Jeton du relais, remis par /chatgdb/rapide et vérifié ici : charge (JSON en base64url : e = adresse, r = rôle, x = expiration) + "." + HMAC-SHA256.
 export async function signerJeton(env, email, role) {
-  const charge = versB64url(enc.encode(JSON.stringify({ e: email, r: role, b: 0, x: Date.now() + 15 * 60 * 1000 })));
+  const charge = versB64url(enc.encode(JSON.stringify({ e: email, r: role, b: 0, x: Date.now() + 45 * 60 * 1000 })));
   return charge + "." + hex(await hmac(env.RELAIS_SECRET, charge));
 }
 export async function verifierJeton(jeton, cle) {
@@ -30,23 +30,26 @@ function cout(modele, u, recherches) {
   const p = prixDe(modele);
   const entree = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1;
   const dollars = (entree * p[0] + (u.output_tokens || 0) * p[1]) / 1e6 + recherches * 0.01;
-  return { dollars, credits: Math.max(1, Math.ceil(dollars / CREDIT_DOLLARS - 1e-9)) };
+  return { dollars, credits: Math.max(0.1, Math.ceil(dollars / CREDIT_DOLLARS * 10 - 1e-9) / 10) };
 }
 export async function etatCredits(env, qui) {
   const email = qui.e, maintenant = Date.now(), h = (+env.FENETRE_HEURES || 5) * 3600000, sem = 7 * 86400000;
+  // Une tâche commencée va toujours au bout, même au-delà des crédits (voir index.js, /chat) : le dépassement est retiré des 5 heures suivantes.
   const r = await env.DB.prepare(
     "SELECT COALESCE(SUM(CASE WHEN ts > ?2 THEN credits END), 0) AS fenetre, MIN(CASE WHEN ts > ?2 THEN ts END) AS premierF, " +
+    "COALESCE(SUM(CASE WHEN ts <= ?2 AND ts > ?4 THEN credits END), 0) AS avant, MIN(CASE WHEN ts <= ?2 AND ts > ?4 THEN ts END) AS premierA, " +
     "COALESCE(SUM(credits), 0) AS semaine, MIN(ts) AS premierS, COUNT(*) AS appels, COALESCE(SUM(entree), 0) AS entree, " +
     "COALESCE(SUM(sortie), 0) AS sortie, COALESCE(SUM(recherches), 0) AS recherches, COALESCE(SUM(dollars), 0) AS dollars FROM usage WHERE email = ?1 AND ts > ?3"
-  ).bind(email, maintenant - h, maintenant - sem).first();
+  ).bind(email, maintenant - h, maintenant - sem, maintenant - 2 * h).first();
   const t = await env.DB.prepare("SELECT COUNT(*) AS appels, COALESCE(SUM(entree), 0) AS entree, COALESCE(SUM(sortie), 0) AS sortie, COALESCE(SUM(recherches), 0) AS recherches, COALESCE(SUM(dollars), 0) AS dollars FROM usage WHERE email = ?1").bind(email).first();
   const dans = ms => { const hh = Math.max(1, Math.round(ms / 3600000)); return hh >= 48 ? "dans " + Math.round(hh / 24) + " j" : "dans " + hh + " h"; };
   const bonus = Math.max(0, Math.min(+qui.b || 0, +env.BONUS_MAX || 40)), maxF = +env.CREDITS_FENETRE || 30, maxS = (+env.CREDITS_SEMAINE || 60) + bonus;
-  const rond = x => Math.round(x * 10000) / 10000;
+  const rond = x => Math.round(x * 10000) / 10000, report = Math.max(0, r.avant - maxF), pris = Math.ceil(r.fenetre + report - 1e-6), prisS = Math.ceil(r.semaine - 1e-6);
+  const finF = r.fenetre < maxF && report ? r.premierA + 2 * h : r.premierF ? r.premierF + h : 0;
   return {
     illimite: qui.r === "admin",
-    fenetre: { max: maxF, utilise: r.fenetre, reste: Math.max(0, maxF - r.fenetre), renouvellement: r.premierF ? dans(r.premierF + h - maintenant) : "à votre première question" },
-    semaine: { max: maxS, utilise: r.semaine, reste: Math.max(0, maxS - r.semaine), bonus, renouvellement: r.premierS ? dans(r.premierS + sem - maintenant) : "à votre première question" },
+    fenetre: { max: maxF, utilise: pris, reste: Math.max(0, maxF - pris), depasse: Math.max(0, pris - maxF), reporte: Math.ceil(report), renouvellement: finF ? dans(finF - maintenant) : "à votre première question" },
+    semaine: { max: maxS, utilise: prisS, reste: Math.max(0, maxS - prisS), depasse: Math.max(0, prisS - maxS), bonus, renouvellement: r.premierS ? dans(r.premierS + sem - maintenant) : "à votre première question" },
     usage: { semaine: { appels: r.appels, entree: r.entree, sortie: r.sortie, recherches: r.recherches, dollars: rond(r.dollars) }, total: { appels: t.appels, entree: t.entree, sortie: t.sortie, recherches: t.recherches, dollars: rond(t.dollars) } },
     plafondDollars: rond(((+env.CREDITS_SEMAINE || 60) + (+env.BONUS_MAX || 40)) * CREDIT_DOLLARS)
   };

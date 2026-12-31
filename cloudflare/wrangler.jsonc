@@ -32,7 +32,7 @@
     "ORIGINES": "https://fsggb.github.io,https://intranet.fsggb.workers.dev,https://scoutmaps.pages.dev,https://soleadworks.pages.dev",
     "ANTHROPIC_WORKSPACE_ID": "wrkspc_0119AE1DuVBLZoxQXQhqT3rB",
     "IGN_COUCHE": "GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR",
-    "CREDITS_FENETRE": "60",
+    "CREDITS_FENETRE": "100",
     "FENETRE_HEURES": "5",
     "CREDITS_SEMAINE": "120",
     "BONUS_MAX": "40",

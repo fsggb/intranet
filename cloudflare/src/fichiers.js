@@ -98,7 +98,7 @@ export async function fichiers(req, env, url, entetes, json) {
 // Chaque nuit : le coffre d'un compte supprimé est vidé.
 export async function purgerFichiers(env) {
   await tables(env, "fichiers_comptes");
-  const l = (await env.DB.prepare("SELECT email FROM fichiers_comptes WHERE email NOT IN (SELECT email FROM users) LIMIT 20").all()).results;
+  const l = (await env.DB.prepare("SELECT email FROM fichiers_comptes WHERE lower(email) NOT IN (SELECT lower(email) FROM users) LIMIT 20").all()).results;
   for (const { email } of l) { await demander(env, email, "vider"); await env.DB.prepare("DELETE FROM fichiers_comptes WHERE email = ?1").bind(email).run(); }
   return l.length;
 }

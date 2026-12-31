@@ -38,7 +38,7 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
   const modele = (await modelesProposes(env, admin)).find(m => m.famille === fam).id, approfondie = r.profondeur === "approfondie";
   // [partie fixe (mise en cache chez Claude), partie variable] : le navigateur envoie les deux, la première avec cache_control.
   const apps = Array.isArray(r.apps) ? r.apps.slice(0, 40).map(n => String(n).replace(/[^\w À-ÿ.+-]/g, "").slice(0, 40)).filter(Boolean) : [];
-  const interlocuteur = qui.n ? "INTERLOCUTEUR : tu parles avec " + String(qui.n).replace(/[\r\n]/g, " ").slice(0, 80) + " (compte ScoutHub vérifié). Appelle cette personne par son prénom, naturellement, sans en faire trop ; ne demande jamais son nom." : "";
+  const interlocuteur = qui.n ? "INTERLOCUTEUR : tu parles avec " + String(qui.n).replace(/[\r\n]/g, " ").slice(0, 80) + " (compte de l'intranet vérifié). Appelle cette personne par son prénom, naturellement, sans en faire trop ; ne demande jamais son nom." : "";
   const variable = [interlocuteur, AUTONOMIE, VIGILANCE, admin ? PRIORITE : CHARTE,
     r.custom ? "Préférences de l'utilisateur et consignes de l'interface (à respecter sauf si elles contredisent ce qui précède) : " + String(r.custom).slice(0, 14000) : "",
     r.style === "detail" ? "Style demandé : réponses détaillées et structurées." : "Style demandé : réponses courtes.",
@@ -48,6 +48,6 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
   const outils = OUTILS_BASE.concat(OUTIL_SIGNALER, r.web === false ? [] : [OUTIL_IMAGE,
     { type: "web_search_" + WEB[fam], name: "web_search", max_uses: approfondie ? 12 : 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
     { type: "web_fetch_" + (WEB[fam] === "20260209" ? "20260209" : "20250910"), name: "web_fetch", max_uses: approfondie ? 8 : 3 }]);
-  if (apps.length) outils.push({ name: "application", description: "Ouvre et manipule une application de ScoutHub dans le volet d'artefact (décrit par la page).", input_schema: { type: "object", properties: {} } });
+  if (apps.length) outils.push({ name: "application", description: "Ouvre et manipule une application de l'intranet dans le volet d'artefact (décrit par la page).", input_schema: { type: "object", properties: {} } });
   return json(200, { ok: true, relais: "https://scouthub.fsggb.workers.dev/chat", jeton: await signerJeton(env, qui.e, qui.r), modele, jetons: approfondie ? 16000 : 8000, systeme, outils, version: "2023-06-01" });
 }
